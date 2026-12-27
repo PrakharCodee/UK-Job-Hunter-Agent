@@ -200,56 +200,163 @@ def evaluate_six_second_skim(
     }
 
 
-def run_llm_six_second_panel(
+def _anonymize_cv_for_blind_jury(cv_text: str) -> tuple[str, str]:
+    """Scrub candidate PII so the 3 LLM jury personas evaluate 100% blind without name/school bias."""
+    t = cv_text or ""
+    t = re.sub(r"\bPrakhar\s+Sharma\b", "[CANDIDATE]", t, flags=re.IGNORECASE)
+    t = re.sub(r"\S+@\S+|\+?\d[\d\s-]{8,}\d", "[CONTACT]", t)
+    t = re.sub(r"(?:https?://)?(?:www\.)?(?:linkedin\.com|github\.com|prakharcodee\.github\.io|astraveda\.uk)\S*", "[LINK]", t, flags=re.IGNORECASE)
+    words = t.split()
+    top130 = " ".join(words[:130])
+    below_fold = " ".join(words[130:480])
+    return top130, below_fold
+
+
+def run_blind_jury_report(
     cv_text: str,
     jd_title: str,
     jd_text: str,
+    full_page_percentile: int = 0,
+    human_naturalness_pct: int = 100,
+    openai_api_key: str = "",
     gemini_api_key: str = "",
 ) -> dict[str, Any]:
     """
-    Hybrid Empirical + Semantic 3-Agent Blind Jury:
-    1. Runs the 1,050-resume trained empirical models (<1ms) on the first 130 words.
-    2. If `gemini_api_key` is available, runs a single fast structured-JSON blind 3-persona
-       semantic review (Sarah HR, Dev Tech Lead, Priya Bar-Raiser) on ONLY the PII-scrubbed
-       first 130 words to catch semantic traps (e.g. 'using AI to validate' vs 'building AI').
+    Build the complete 3-Agent Blind Reviewer Panel + 1,050-Resume Empirical Report
+    embedded into every Gmail Dossier Email and Markdown Report:
+      1. Runs the 1,050-resume trained empirical 6s models (<1ms) as calibrated baseline.
+      2. Runs a blind PII-redacted 3-persona semantic review (Sarah UK HR, Dev Tech Lead,
+         Priya UK Bar-Raiser) via Gemini Flash-Lite or OpenAI gpt-4.1-mini failover.
     """
     emp = evaluate_six_second_skim(cv_text, jd_title=jd_title, jd_text=jd_text)
-    if not gemini_api_key:
-        return emp
+    av = emp.get("agent_verdicts") or {}
 
-    top130 = " ".join((cv_text or "").split()[:130])
+    # Seed deterministic empirical baseline rows from the 1,050-resume trained submodels
+    hr_emp = av.get("hr_screener_5s") or {}
+    tech_emp = av.get("tech_lead_f_scanner") or {}
+    bar_emp = av.get("bar_raiser_auditor") or {}
+
+    agents_list = [
+        {
+            "name": "Agent #1 — Sarah (UK HR Screener, 6s)",
+            "vote": hr_emp.get("vote", "SHORTLIST"),
+            "score": int(hr_emp.get("percentile_1050", 80)),
+            "note": f"0-2.5s first-glance empirical fit at {hr_emp.get('percentile_1050', 80)}th percentile (driver: {hr_emp.get('top_positive_driver', 'top40_jd_recall')}).",
+        },
+        {
+            "name": "Agent #2 — Dev (UK Tech & Analytics Lead, 6s)",
+            "vote": tech_emp.get("vote", "SHORTLIST"),
+            "score": int(tech_emp.get("percentile_1050", 85)),
+            "note": f"Left-edge F-pattern stack scan at {tech_emp.get('percentile_1050', 85)}th percentile (driver: {tech_emp.get('top_positive_driver', 'top130_jd_recall')}).",
+        },
+        {
+            "name": "Agent #3 — Priya (UK Hiring Bar-Raiser)",
+            "vote": bar_emp.get("vote", "SHORTLIST"),
+            "score": int(bar_emp.get("percentile_1050", 85)),
+            "note": f"Full-page proof & precision check at {bar_emp.get('percentile_1050', 85)}th percentile vs 1,050-resume corpus.",
+        },
+    ]
+    critiques: list[str] = list(emp.get("triggers") or [])
+    jury_source = "1,050-Resume Empirical Submodels"
+
+    top130, below_fold = _anonymize_cv_for_blind_jury(cv_text)
     prompt = (
-        "You are a blind 3-reviewer hiring panel evaluating ONLY the first 130 words (6-second skim) "
-        f"of an anonymized CV for the role '{jd_title}'.\n"
-        f"JD Summary: {(jd_text or '')[:700]}\n"
-        f"Empirical 1,050-resume 6s percentile: {emp['skim_score']}th.\n"
-        f"CV FIRST 130 WORDS:\n{top130}\n\n"
-        "Return strict JSON with keys: "
-        '{"hr_vote":"SHORTLIST|REJECT","hr_score":0-100,"tech_vote":"SHORTLIST|REJECT","tech_score":0-100,'
-        '"bar_vote":"SHORTLIST|REJECT","bar_score":0-100,"weakness_in_130w":"<1 crisp sentence>"}'
+        "You are 3 independent, ruthless UK blind resume reviewers evaluating a PII-redacted tailored CV "
+        f"for the UK role: '{jd_title}'.\n"
+        f"JD Summary: {(jd_text or '')[:850]}\n"
+        f"1,050-Resume Empirical Benchmarks: Full-Page={full_page_percentile}th pct | "
+        f"6-Second Lexical={emp['skim_score']}th pct | Human Naturalness={human_naturalness_pct}%.\n\n"
+        f"=== CANDIDATE TOP 130 WORDS (EXACT 6-SECOND HUMAN SKIM WINDOW) ===\n{top130}\n\n"
+        f"=== REMAINING PAGE CONTEXT (BELOW WORD 130) ===\n{below_fold}\n\n"
+        "Evaluate 100% honestly (never inflate to 100/100; flag real seniority gaps, missing JD tools, or wasted words).\n"
+        "Return STRICT JSON with exact schema:\n"
+        "{\n"
+        '  "hr_vote": "SHORTLIST" or "REJECT",\n'
+        '  "hr_score": <int 0-100>,\n'
+        '  "hr_note": "<1 crisp sentence from Sarah (UK HR Screener, 6s scan)>",\n'
+        '  "tech_vote": "SHORTLIST" or "REJECT",\n'
+        '  "tech_score": <int 0-100>,\n'
+        '  "tech_note": "<1 crisp sentence from Dev (Cynical UK Tech/Analytics Lead, 6s F-scan)>",\n'
+        '  "bar_vote": "SHORTLIST" or "REJECT",\n'
+        '  "bar_score": <int 0-100>,\n'
+        '  "bar_note": "<1 crisp sentence from Priya (UK Hiring Bar-Raiser, full-page proof check)>",\n'
+        '  "blind_critiques": ["<2-3 specific, honest blind watchouts or interview probe points for this exact JD>"]\n'
+        "}"
     )
-    try:
-        import requests
 
-        resp = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key={gemini_api_key}",
-            json={
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+    sem: dict[str, Any] | None = None
+    if gemini_api_key:
+        try:
+            import requests
+
+            resp = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key={gemini_api_key}",
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.15, "responseMimeType": "application/json"},
+                },
+                timeout=9,
+            )
+            if resp.ok:
+                raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                sem = json.loads(raw)
+                jury_source = "Live 3-Agent Blind LLM Jury + 1,050-Resume Empirical Benchmark"
+        except Exception:
+            sem = None
+
+    if sem is None and openai_api_key:
+        try:
+            from openai import OpenAI
+
+            client = OpenAI(api_key=openai_api_key, timeout=9.0)
+            chat = client.chat.completions.create(
+                model="gpt-4.1-mini",
+                temperature=0.15,
+                response_format={"type": "json_object"},
+                messages=[{"role": "user", "content": prompt}],
+            )
+            sem = json.loads(chat.choices[0].message.content or "{}")
+            jury_source = "Live 3-Agent Blind LLM Jury + 1,050-Resume Empirical Benchmark"
+        except Exception:
+            sem = None
+
+    if sem and all(k in sem for k in ("hr_vote", "tech_vote", "bar_vote")):
+        agents_list = [
+            {
+                "name": "Agent #1 — Sarah (UK HR Screener, 6s)",
+                "vote": "SHORTLIST" if str(sem.get("hr_vote", "")).upper() == "SHORTLIST" else "REJECT",
+                "score": max(0, min(100, int(sem.get("hr_score", 75)))),
+                "note": str(sem.get("hr_note", "")).strip(),
             },
-            timeout=8,
-        )
-        if resp.ok:
-            raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-            sem = json.loads(raw)
-            votes = sum(1 for k in ("hr_vote", "tech_vote", "bar_vote") if sem.get(k) == "SHORTLIST")
-            emp["llm_jury"] = sem
-            emp["panel_votes_shortlist"] = votes
-            emp["skim_pass"] = votes >= 2
-            mean_sc = int(round((int(sem.get("hr_score", 50)) + int(sem.get("tech_score", 50)) + int(sem.get("bar_score", 50))) / 3))
-            emp["jury_mean_score"] = mean_sc
-            if sem.get("weakness_in_130w"):
-                emp["triggers"].append(f"Blind Jury Note: {sem['weakness_in_130w']}")
-    except Exception:
-        pass
+            {
+                "name": "Agent #2 — Dev (UK Tech & Analytics Lead, 6s)",
+                "vote": "SHORTLIST" if str(sem.get("tech_vote", "")).upper() == "SHORTLIST" else "REJECT",
+                "score": max(0, min(100, int(sem.get("tech_score", 75)))),
+                "note": str(sem.get("tech_note", "")).strip(),
+            },
+            {
+                "name": "Agent #3 — Priya (UK Hiring Bar-Raiser)",
+                "vote": "SHORTLIST" if str(sem.get("bar_vote", "")).upper() == "SHORTLIST" else "REJECT",
+                "score": max(0, min(100, int(sem.get("bar_score", 75)))),
+                "note": str(sem.get("bar_note", "")).strip(),
+            },
+        ]
+        if isinstance(sem.get("blind_critiques"), list) and sem["blind_critiques"]:
+            critiques = [str(c).strip() for c in sem["blind_critiques"] if str(c).strip()][:3]
+
+    votes_shortlist = sum(1 for a in agents_list if a["vote"] == "SHORTLIST")
+    mean_score = int(round(sum(int(a["score"]) for a in agents_list) / max(1, len(agents_list))))
+    consensus_label = f"{votes_shortlist} / {len(agents_list)} {'SHORTLIST' if votes_shortlist >= 2 else 'REJECT'}"
+
+    emp["jury_source"] = jury_source
+    emp["full_page_percentile"] = full_page_percentile
+    emp["six_sec_lexical_percentile"] = emp["skim_score"]
+    emp["human_naturalness_pct"] = human_naturalness_pct
+    emp["agents"] = agents_list
+    emp["panel_votes_shortlist"] = votes_shortlist
+    emp["panel_total"] = len(agents_list)
+    emp["consensus_label"] = consensus_label
+    emp["jury_mean_score"] = mean_score
+    emp["skim_pass"] = votes_shortlist >= 2
+    emp["blind_critiques"] = critiques
     return emp

@@ -38,6 +38,31 @@ def main() -> None:
     nofit = evaluate_six_second_skim(NO_FIT_SAMPLE_CV, jd_title="Junior AI & ML Engineer", jd_text=jd_text)
     print("EMPIRICAL 1,050-TRAINED PANEL (NO-FIT):", nofit["verdict"], "votes=", nofit["panel_votes_shortlist"])
     assert not nofit["skim_pass"], f"Expected No-Fit CV to be rejected by 3-agent panel: {nofit}"
+
+    # 4. Verify Gmail HTML Email embeds the 3-Agent Blind Jury Scorecard Table cleanly
+    from src.ai_analyzer import AnalysisResult
+    from src.linkedin_watcher import JobPosting
+    from src.notifier import build_html_email
+
+    dummy_job = JobPosting(
+        job_id="j999",
+        title="Junior AI & ML Engineer",
+        company="Monzo",
+        location="London, UK",
+        url="https://example.com/job",
+        description=jd_text,
+    )
+    dummy_analysis = AnalysisResult(
+        match_score=91,
+        shortlist_probability="High",
+        jury_report=gate["jury_report"],
+    )
+    email_html = build_html_email(dummy_job, dummy_analysis, contacts=[], resume_text="Python SQL PyTorch")
+    assert "6-Second Blind Reviewer Jury" in email_html
+    assert "Sarah (UK HR Screener, 6s)" in email_html
+    assert "Dev (UK Tech &amp; Analytics Lead, 6s)" in email_html
+    assert "Priya (UK Hiring Bar-Raiser)" in email_html
+    print("GMAIL HTML JURY SCORECARD VERIFIED!")
     print("ALL EMPIRICAL 1,050-RESUME 6-SECOND PANEL TESTS PASSED!")
 
 

@@ -53,6 +53,7 @@ class AnalysisResult:
     rejection_risk: str = "MEDIUM"
     rejection_reasons: list[str] = field(default_factory=list)
     interview_edge: str = ""
+    jury_report: dict = field(default_factory=dict)
 
 
 SYSTEM_PROMPT = """You are an ultra-strict UK Hiring Manager and ATS evaluator. Your job is to PROTECT the candidate from rejections by ONLY scoring 90+ when the role is a near-exact, high-probability interview match with ZERO hidden blockers.

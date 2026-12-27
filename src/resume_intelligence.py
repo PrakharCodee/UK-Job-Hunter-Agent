@@ -181,12 +181,18 @@ def score_resume_empirically(resume_text: str, jd_text: str = "") -> dict[str, A
     }
 
 
-def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "", jd_title: str = "") -> dict[str, Any]:
-    """Closed-loop PDF quality gate: verifies 1-page layout, clickable URIs, zero hallucinations, 1,000-resume percentile, and 6-second human HR F-pattern skim."""
+def audit_tailored_pdf_gate(
+    pdf_path: Path | None,
+    jd_text: str = "",
+    jd_title: str = "",
+    openai_api_key: str = "",
+    gemini_api_key: str = "",
+) -> dict[str, Any]:
+    """Closed-loop PDF quality gate: verifies 1-page layout, clickable URIs, zero hallucinations, 1,000-resume percentile, and 3-Agent Blind 6-Second Jury."""
     if not pdf_path or not pdf_path.exists():
-        return {"ok": False, "error": "PDF file missing", "shortlist_percentile": 0, "six_sec_skim_score": 0}
+        return {"ok": False, "error": "PDF file missing", "shortlist_percentile": 0, "six_sec_skim_score": 0, "jury_report": {}}
     try:
-        from src.six_second_skim import evaluate_six_second_skim
+        from src.six_second_skim import run_blind_jury_report
 
         reader = PdfReader(str(pdf_path))
         page_count = len(reader.pages)
@@ -201,10 +207,18 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "", jd_title: 
         fakes = [w for w in _FORBIDDEN_HALLUCINATIONS if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low)]
         emp = score_resume_empirically(txt, jd_text)
         nat = score_human_naturalness(txt)
-        skim = evaluate_six_second_skim(txt, jd_title=jd_title, jd_text=jd_text, require_uk_rtw=True)
+        skim = run_blind_jury_report(
+            txt,
+            jd_title=jd_title,
+            jd_text=jd_text,
+            full_page_percentile=emp["shortlist_percentile"],
+            human_naturalness_pct=nat["human_naturalness_pct"],
+            openai_api_key=openai_api_key,
+            gemini_api_key=gemini_api_key,
+        )
         warnings: list[str] = list(emp.get("critic_notes") or [])
         warnings.extend(nat.get("flags") or [])
-        warnings.extend(skim.get("triggers") or [])
+        warnings.extend(skim.get("blind_critiques") or [])
         if page_count != 1:
             warnings.append(f"Page count is {page_count} (target: 1 page)")
         if len(uris) < 3:
@@ -225,12 +239,14 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "", jd_title: 
             "shortlist_percentile": emp["shortlist_percentile"],
             "human_naturalness_pct": nat["human_naturalness_pct"],
             "six_sec_skim_score": skim["skim_score"],
+            "jury_mean_score": skim.get("jury_mean_score", skim["skim_score"]),
             "six_sec_verdict": skim["verdict"],
             "six_sec_panel": skim.get("agent_verdicts", {}),
+            "jury_report": skim,
             "corpus_size": emp["corpus_size"],
             "metric_density": emp["features"]["metric_density"],
             "jd_recall_pct": round(emp["features"]["jd_recall"] * 100.0, 1),
             "warnings": warnings,
         }
     except Exception as exc:
-        return {"ok": False, "error": str(exc)[:180], "shortlist_percentile": 0, "six_sec_skim_score": 0}
+        return {"ok": False, "error": str(exc)[:180], "shortlist_percentile": 0, "six_sec_skim_score": 0, "jury_report": {}}

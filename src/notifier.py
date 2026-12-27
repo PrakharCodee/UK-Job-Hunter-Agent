@@ -86,6 +86,30 @@ def save_markdown_report(
     if files_lines:
         lines.extend(["## 📄 Generated Application Documents", *files_lines, ""])
 
+    # 3-Agent Blind Jury & 1,050-Resume Empirical Report
+    jr = getattr(analysis, "jury_report", None) or {}
+    if jr.get("agents"):
+        lines.extend([
+            "## 👁️ 6-Second Blind Reviewer Jury & 1,050-Resume Empirical Audit",
+            f"- **1,050-Resume Benchmark:** `{jr.get('full_page_percentile', 0)}th` pct (Full Page) · `{jr.get('six_sec_lexical_percentile', 0)}th` pct (6s Above-the-Fold)",
+            f"- **Human Naturalness:** `{jr.get('human_naturalness_pct', 100)}%`",
+            f"- **Blind Panel Consensus:** **{jr.get('consensus_label', '')}** (`{jr.get('jury_mean_score', 0)} / 100` Avg)",
+            "",
+            "| Blind Reviewer Persona | Vote | Score | 6-Second / Cohesion Verdict |",
+            "| :--- | :---: | :---: | :--- |",
+            *[
+                f"| **{a.get('name', '')}** | `{a.get('vote', '')}` | **{a.get('score', 0)} / 100** | {a.get('note', '')} |"
+                for a in jr.get("agents", [])
+            ],
+            "",
+        ])
+        if jr.get("blind_critiques"):
+            lines.extend([
+                "### 🔍 Honest Blind-Jury Watchouts (Read Before Interview / Submitting)",
+                *[f"- {c}" for c in jr["blind_critiques"]],
+                "",
+            ])
+
     if analysis.why_good_fit:
         lines.extend([
             "## 🎯 Why I Am a Good Fit (Copy-Paste Pitch)",
@@ -600,6 +624,64 @@ def build_html_email(
         </div>
         """
 
+    # 3-Agent Blind Reviewer Jury & 1,050-Resume Empirical Scorecard (in Gmail HTML Email)
+    jury_html = ""
+    jr = getattr(analysis, "jury_report", None) or {}
+    if jr.get("agents"):
+        cons_lbl = str(jr.get("consensus_label", ""))
+        jury_avg = int(jr.get("jury_mean_score", 0))
+        full_pct = int(jr.get("full_page_percentile", 0))
+        six_pct = int(jr.get("six_sec_lexical_percentile", 0))
+        nat_pct = int(jr.get("human_naturalness_pct", 100))
+        cons_bg = "#15803d" if jr.get("skim_pass", True) else "#b91c1c"
+        agent_rows_html = "".join(
+            f'<tr style="border-bottom:1px solid #e2e8f0;">'
+            f'<td style="padding:8px 10px;font-size:13px;font-weight:700;color:#0f172a;">{_esc(str(a.get("name", "")))}</td>'
+            f'<td style="padding:8px 10px;white-space:nowrap;">'
+            f'<span style="background:{"#16a34a" if a.get("vote")=="SHORTLIST" else "#dc2626"};color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">{_esc(str(a.get("vote", "")))}</span>'
+            f'</td>'
+            f'<td style="padding:8px 10px;font-size:13px;font-weight:700;color:#0f172a;white-space:nowrap;">{int(a.get("score", 0))} / 100</td>'
+            f'<td style="padding:8px 10px;font-size:12.5px;color:#334155;line-height:1.4;">{_esc(str(a.get("note", "")))}</td>'
+            f'</tr>'
+            for a in jr.get("agents", [])
+        )
+        crit_html = ""
+        if jr.get("blind_critiques"):
+            c_items = "".join(
+                f'<li style="margin:4px 0;color:#334155;font-size:12.5px;">{_esc(str(c))}</li>'
+                for c in jr["blind_critiques"]
+            )
+            crit_html = (
+                f'<div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:10px 14px;">'
+                f'<div style="font-weight:700;font-size:12.5px;color:#475569;margin-bottom:4px;">🔍 Honest Blind-Jury Watchouts for This Role:</div>'
+                f'<ul style="margin:0;padding-left:18px;line-height:1.45;">{c_items}</ul>'
+                f'</div>'
+            )
+        jury_html = f"""
+        <div style="margin:20px 0;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#ffffff;">
+          <div style="background:#0f172a;color:#ffffff;padding:11px 14px;">
+            <div style="font-size:14.5px;font-weight:700;">👁️ 6-Second Blind Reviewer Jury &amp; 1,050-Resume Audit</div>
+            <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">
+              <span style="background:{cons_bg};color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;">{_esc(cons_lbl)} ({jury_avg}/100 Avg)</span>
+              &nbsp;·&nbsp; 1,050-Corpus: <b>{full_pct}th pct</b> (Full) / <b>{six_pct}th pct</b> (6s)
+              &nbsp;·&nbsp; Human Naturalness: <b>{nat_pct}%</b>
+            </div>
+          </div>
+          <table style="width:100%;border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f1f5f9;text-align:left;">
+                <th style="padding:7px 10px;font-size:11.5px;color:#334155;">Blind Reviewer</th>
+                <th style="padding:7px 10px;font-size:11.5px;color:#334155;">Vote</th>
+                <th style="padding:7px 10px;font-size:11.5px;color:#334155;">Score</th>
+                <th style="padding:7px 10px;font-size:11.5px;color:#334155;">6-Second Verdict</th>
+              </tr>
+            </thead>
+            <tbody>{agent_rows_html}</tbody>
+          </table>
+          {crit_html}
+        </div>
+        """
+
     # Inline ATS Keyword Match Table
     ats_html = ""
     if resume_text:
@@ -745,6 +827,7 @@ def build_html_email(
       {news_html}
       {pitch_html}
       {tweaks_html}
+      {jury_html}
       {ats_html}
       {screening_html}
       {summary_html}
