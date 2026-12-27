@@ -282,11 +282,10 @@ def _strip_bullet_prefix(text: str) -> str:
 
 
 def _bold_metrics_html(text: str) -> str:
-    """Escape text and bold concrete resume metrics to match Prakhar's original PDF styling."""
-    escaped = html.escape(text)
-    for pat in HIGHLIGHT_METRIC_PATTERNS:
-        escaped = re.sub(pat, lambda m: f"<b>{m.group(0)}</b>", escaped)
-    return escaped
+    """Escape text cleanly as natural unbolded UK prose (avoids AI-looking bold-number spam)."""
+    from src.resume_intelligence import humanize_cv_text
+
+    return html.escape(humanize_cv_text(text))
 
 
 UNVERIFIED_TOOLS_BLOCKLIST = (

@@ -31,6 +31,89 @@ _FORBIDDEN_HALLUCINATIONS = (
     "qlik",
 )
 
+_AI_CLICHE_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\bspearheaded\b", "led"),
+    (r"\borchestrated\b", "coordinated"),
+    (r"\bleveraged\b", "used"),
+    (r"\bleveraging\b", "using"),
+    (r"\butili[sz]ed\b", "used"),
+    (r"\butili[sz]ing\b", "using"),
+    (r"\bcutting-edge\b", "modern"),
+    (r"\bresults-driven\s+", ""),
+    (r"\bdetail-oriented\s+", ""),
+    (r"\bhighly motivated\s+", ""),
+    (r"\bpassionate\s+about\b", "focused on"),
+    (r"\bseamlessly\b", "smoothly"),
+    (r"\bseamless\b", "smooth"),
+    (r"\brobust\b", "reliable"),
+    (r"\bsynerg(?:y|ies)\b", "alignment"),
+)
+
+_AI_CLICHE_DETECT_WORDS = (
+    "spearheaded", "orchestrated", "leveraged", "leveraging", "utilised", "utilized",
+    "cutting-edge", "results-driven", "detail-oriented", "passionate", "seamless",
+    "synergy", "delve", "tapestry", "transformative", "game-changer",
+)
+
+
+def humanize_cv_text(text: str) -> str:
+    """Deterministically remove AI punctuation (;, ~, em-dashes) and ChatGPT clichés while keeping technical terms intact."""
+    if not text:
+        return ""
+    out = text.replace("—", ", ").replace("–", "-").replace(";", ",")
+    out = re.sub(r"~\s*(\d)", r"around \1", out)
+    out = out.replace("~", "")
+    for pat, repl in _AI_CLICHE_PATTERNS:
+        out = re.sub(pat, repl, out, flags=re.IGNORECASE)
+    out = re.sub(r"\s+,", ",", out)
+    out = re.sub(r" {2,}", " ", out)
+    return out.strip()
+
+
+def score_human_naturalness(text: str) -> dict[str, Any]:
+    """Score how naturally human-written a CV reads (0-100%) using the exact signals verified against QuillBot."""
+    if not text or not text.strip():
+        return {"human_naturalness_pct": 0, "flags": ["Empty text"]}
+    low = text.lower()
+    penalties = 0
+    flags: list[str] = []
+
+    if ";" in text:
+        penalties += 8
+        flags.append("Contains semicolons ';'")
+    if "~" in text:
+        penalties += 8
+        flags.append("Contains tildes '~'")
+    if "—" in text:
+        penalties += 8
+        flags.append("Contains em-dashes")
+
+    cliches = [w for w in _AI_CLICHE_DETECT_WORDS if re.search(rf"\b{re.escape(w)}\b", low)]
+    if cliches:
+        penalties += min(30, 10 * len(cliches))
+        flags.append(f"AI clichés found: {', '.join(cliches[:5])}")
+
+    # Check repetitive bullet openers (e.g. >35% starting with 'Built')
+    openers = [
+        m.group(1).lower()
+        for m in re.finditer(r"(?:^|\n)\s*[-•*]\s*([A-Za-z]+)\b", text)
+    ]
+    if len(openers) >= 4:
+        top_word = max(set(openers), key=openers.count)
+        top_ratio = openers.count(top_word) / len(openers)
+        if top_ratio > 0.40:
+            penalties += 15
+            flags.append(f"Repetitive bullet opener '{top_word}' ({openers.count(top_word)}/{len(openers)})")
+
+    # Check participial AI tails (', reducing / cutting / driving / enabling')
+    tails = len(re.findall(r",\s*(?:reducing|cutting|driving|enabling|delivering|streamlining|boosting)\b", low))
+    if tails >= 4:
+        penalties += min(18, (tails - 3) * 6)
+        flags.append(f"High participial tail count ({tails})")
+
+    score = max(10, min(100, 100 - penalties))
+    return {"human_naturalness_pct": score, "flags": flags}
+
 
 def _load_model() -> dict[str, Any]:
     global _CACHED_MODEL
@@ -115,7 +198,9 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "") -> dict[st
         low = txt.lower()
         fakes = [w for w in _FORBIDDEN_HALLUCINATIONS if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low)]
         emp = score_resume_empirically(txt, jd_text)
+        nat = score_human_naturalness(txt)
         warnings: list[str] = list(emp.get("critic_notes") or [])
+        warnings.extend(nat.get("flags") or [])
         if page_count != 1:
             warnings.append(f"Page count is {page_count} (target: 1 page)")
         if len(uris) < 3:
@@ -123,11 +208,12 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "") -> dict[st
         if fakes:
             warnings.append(f"Hallucinated terms detected: {fakes}")
         return {
-            "ok": page_count == 1 and not fakes and emp["shortlist_percentile"] >= 70,
+            "ok": page_count == 1 and not fakes and emp["shortlist_percentile"] >= 70 and nat["human_naturalness_pct"] >= 75,
             "page_count": page_count,
             "clickable_uris": len(uris),
             "hallucinations": fakes,
             "shortlist_percentile": emp["shortlist_percentile"],
+            "human_naturalness_pct": nat["human_naturalness_pct"],
             "corpus_size": emp["corpus_size"],
             "metric_density": emp["features"]["metric_density"],
             "jd_recall_pct": round(emp["features"]["jd_recall"] * 100.0, 1),

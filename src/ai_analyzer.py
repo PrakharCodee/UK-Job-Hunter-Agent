@@ -102,7 +102,7 @@ Return ONLY valid JSON with these exact keys:
   "ats_keywords": ["<10-15 exact high-priority technical/domain ATS keywords extracted verbatim from the JD>"],
   "quick_tweaks": ["<2-3 concrete 60-second truthful resume tweaks. NEVER invent fake skills or experience.>"],
   "resume_changes": ["<3-5 specific truthful edits to maximize shortlisting probability. NEVER invent fake skills or experience.>"],
-  "tailored_summary": "<3 plain, natural UK-English sentences (NO em-dashes, NO semicolons, NO AI buzzwords, NO $3M-$6M/hr) mirroring this JD's core stack and citing real verified metrics (20 to 11 hrs/wk Power BI, 30% fewer validation errors, churn 8.0% to 6.8%, 1.5 years at Mu Sigma, Exeter MSc Merit). NEVER name the target company or Mu Sigma clients.>",
+  "tailored_summary": "<3 plain, natural UK-English sentences (NO em-dashes, NO semicolons, NO tildes, NO AI buzzwords like spearheaded/leveraged/results-driven, NO $3M-$6M/hr) mirroring this JD's core stack and citing real verified metrics (20 to 11 hrs/wk Power BI, 30% fewer validation errors, churn 8.0% to 6.8%, 1.5 years at Mu Sigma, Exeter MSc Merit). Vary sentence lengths naturally. NEVER name the target company or Mu Sigma clients.>",
   "tailored_skills": [
     "<Exactly 3 concise Technical Skills lines matching the candidate's verified skills ONLY, ordered with this JD's tools first. NEVER fabricate unverified tools.>"
   ],
@@ -405,11 +405,12 @@ UNVERIFIED_TOOLS_SCRUB = (
 
 
 def _clean_human_text(text: str) -> str:
-    """Remove em-dashes, semicolons, and fabricated claims deterministically."""
+    """Remove em-dashes, semicolons, tildes, AI clichés, and fabricated claims deterministically."""
     if not text:
         return ""
-    out = text.replace("—", ", ").replace("–", "-").replace(";", ".")
-    out = re.sub(r"\s+,\s+", ", ", out)
+    from src.resume_intelligence import humanize_cv_text
+
+    out = humanize_cv_text(text)
     out = re.sub(r"\bResNet-34\b", "ResNet-32", out, flags=re.IGNORECASE)
     out = re.sub(r"\$3M\s*(?:–|-|to)\s*\$6M(?:/hour|/hr|/h)?", "high-priority finance data", out, flags=re.IGNORECASE)
     return out.strip()
