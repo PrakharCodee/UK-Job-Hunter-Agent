@@ -31,7 +31,7 @@ class Config:
     job_locations: list[str] = field(default_factory=lambda: ["United Kingdom"])
     linkedin_time_filter: str = "r3600"
     poll_interval_seconds: int = 120
-    min_match_score: int = 90
+    min_match_score: int = 85
 
     resume_path: Path = Path("resume.txt")
     ml_resume_path: Path = Path("resume_ml.txt")
@@ -85,7 +85,7 @@ def load_config(env_path: str | Path = ".env") -> Config:
         job_locations=locations or ["United Kingdom"],
         linkedin_time_filter=os.getenv("LINKEDIN_TIME_FILTER", "r3600").strip(),
         poll_interval_seconds=int(os.getenv("POLL_INTERVAL_SECONDS", "120")),
-        min_match_score=int(os.getenv("MIN_MATCH_SCORE", "90")),
+        min_match_score=int(os.getenv("MIN_MATCH_SCORE", "85")),
         resume_path=Path(os.getenv("RESUME_PATH", "resume.txt").strip()),
         ml_resume_path=Path(os.getenv("ML_RESUME_PATH", "resume_ml.txt").strip()),
         db_path=Path(os.getenv("DB_PATH", "jobs.db").strip()),
