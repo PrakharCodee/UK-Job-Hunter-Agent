@@ -217,7 +217,7 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "", jd_title: 
                 and not fakes
                 and emp["shortlist_percentile"] >= 70
                 and nat["human_naturalness_pct"] >= 75
-                and skim["skim_score"] >= 75
+                and bool(skim.get("skim_pass"))
             ),
             "page_count": page_count,
             "clickable_uris": len(uris),
@@ -226,7 +226,7 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "", jd_title: 
             "human_naturalness_pct": nat["human_naturalness_pct"],
             "six_sec_skim_score": skim["skim_score"],
             "six_sec_verdict": skim["verdict"],
-            "six_sec_fixations": skim["fixations"],
+            "six_sec_panel": skim.get("agent_verdicts", {}),
             "corpus_size": emp["corpus_size"],
             "metric_density": emp["features"]["metric_density"],
             "jd_recall_pct": round(emp["features"]["jd_recall"] * 100.0, 1),
