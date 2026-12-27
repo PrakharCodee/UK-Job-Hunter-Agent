@@ -11,6 +11,7 @@ OUTPUT_PDF = BASE_DIR / "reports" / "Prakhar_Sharma_ML_AI_CV.pdf"
 
 PROJECT_LINKS = {
     "AstraVeda": ("astraveda.uk", "https://astraveda.uk/"),
+    "Event-Driven UK Job-Search": ("GitHub", "https://github.com/PrakharCodee/UK-Job-Hunter-Agent"),
     "ResearchGPT": ("GitHub", "https://github.com/PrakharCodee/Research-gpt"),
     "Deep Learning Optimizer Benchmark": ("Hugging Face", "https://huggingface.co/PrakharCodee/Cifar_Benchmark"),
     "UK FCA Consumer Duty Redress Analysis": ("GitHub", "https://github.com/PrakharCodee/FCA-Consumer-Duty"),
