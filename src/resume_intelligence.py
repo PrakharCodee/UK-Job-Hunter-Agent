@@ -1,0 +1,137 @@
+"""
+LinkedIn Job Hunter v3 — 1,000-Resume Empirical Shortlist Scorer & Closed-Loop PDF Critic Gate
+Loads `data/shortlist_model.json` (trained on 1,000+ labeled Data Analyst & AI/ML resumes) for <1ms
+zero-dependency inference on both Windows and Oracle Cloud VM.
+"""
+from __future__ import annotations
+
+import json
+import math
+import re
+from pathlib import Path
+from typing import Any
+
+from pypdf import PdfReader
+
+from src.train_shortlist_model import extract_empirical_features
+
+MODEL_PATH = Path(__file__).resolve().parent.parent / "data" / "shortlist_model.json"
+_CACHED_MODEL: dict[str, Any] | None = None
+
+_FORBIDDEN_HALLUCINATIONS = (
+    "southampton",
+    "$3m-$6m/hour",
+    "google analytics",
+    "tableau",
+    "looker",
+    "bigquery",
+    "redshift",
+    "salesforce",
+    "alteryx",
+    "qlik",
+)
+
+
+def _load_model() -> dict[str, Any]:
+    global _CACHED_MODEL
+    if _CACHED_MODEL is not None:
+        return _CACHED_MODEL
+    if MODEL_PATH.exists():
+        try:
+            _CACHED_MODEL = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+            return _CACHED_MODEL
+        except Exception:
+            pass
+    return {}
+
+
+def score_resume_empirically(resume_text: str, jd_text: str = "") -> dict[str, Any]:
+    """Score any (resume, JD) pair against the 1,000+ labeled Data/AI resume corpus in <1ms."""
+    feats = extract_empirical_features(resume_text, jd_text)
+    model = _load_model()
+    if not model:
+        return {
+            "corpus_size": 0,
+            "ml_prob": 0.5,
+            "shortlist_percentile": 50,
+            "features": feats,
+            "critic_pass": True,
+            "critic_notes": ["Empirical model not trained yet."],
+        }
+
+    fnames = model["feature_names"]
+    means = model["means"]
+    stds = model["stds"]
+    weights = model["weights"]
+    bias = float(model["bias"])
+    quantiles = model.get("percentile_quantiles") or []
+
+    z = bias
+    for i, name in enumerate(fnames):
+        x = (float(feats.get(name, 0.0)) - float(means[i])) / max(1e-6, float(stds[i]))
+        z += float(weights[i]) * x
+    z = max(-20.0, min(20.0, z))
+    prob = 1.0 / (1.0 + math.exp(-z))
+
+    # Map probability to exact empirical percentile (0..100) across the 1,000+ corpus
+    percentile = 50
+    if quantiles:
+        percentile = sum(1 for q in quantiles if prob >= q)
+        percentile = max(1, min(100, percentile - 1))
+
+    notes: list[str] = []
+    bench = model.get("empirical_benchmarks") or {}
+    if feats["metric_density"] < max(0.8, float(bench.get("good_fit_avg_metric_density", 1.2)) * 0.7):
+        notes.append(f"Low metric density ({feats['metric_density']:.2f}/100w vs Good-Fit avg {bench.get('good_fit_avg_metric_density', 1.2):.2f})")
+    if jd_text and feats["jd_recall"] < 0.35:
+        notes.append(f"Low JD keyword recall ({feats['jd_recall']*100:.0f}%)")
+    if feats["word_count"] < 320 or feats["word_count"] > 950:
+        notes.append(f"Word count {int(feats['word_count'])} outside optimal 1-page band (400-780)")
+
+    return {
+        "corpus_size": int(model.get("corpus_size", 0)),
+        "ml_prob": round(prob, 4),
+        "shortlist_percentile": int(percentile),
+        "features": feats,
+        "critic_pass": len(notes) == 0 and percentile >= 75,
+        "critic_notes": notes,
+    }
+
+
+def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "") -> dict[str, Any]:
+    """Closed-loop PDF quality gate: verifies 1-page layout, clickable URIs, zero hallucinations, and 1,000-resume percentile."""
+    if not pdf_path or not pdf_path.exists():
+        return {"ok": False, "error": "PDF file missing", "shortlist_percentile": 0}
+    try:
+        reader = PdfReader(str(pdf_path))
+        page_count = len(reader.pages)
+        txt = "\n".join((p.extract_text() or "") for p in reader.pages)
+        annots = reader.pages[0].get("/Annots") or []
+        uris = [
+            a.get_object().get("/A").get("/URI")
+            for a in annots
+            if a.get_object().get("/A") and "/URI" in a.get_object().get("/A")
+        ]
+        low = txt.lower()
+        fakes = [w for w in _FORBIDDEN_HALLUCINATIONS if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low)]
+        emp = score_resume_empirically(txt, jd_text)
+        warnings: list[str] = list(emp.get("critic_notes") or [])
+        if page_count != 1:
+            warnings.append(f"Page count is {page_count} (target: 1 page)")
+        if len(uris) < 3:
+            warnings.append(f"Only {len(uris)} clickable links (target: >=3)")
+        if fakes:
+            warnings.append(f"Hallucinated terms detected: {fakes}")
+        return {
+            "ok": page_count == 1 and not fakes and emp["shortlist_percentile"] >= 70,
+            "page_count": page_count,
+            "clickable_uris": len(uris),
+            "hallucinations": fakes,
+            "shortlist_percentile": emp["shortlist_percentile"],
+            "corpus_size": emp["corpus_size"],
+            "metric_density": emp["features"]["metric_density"],
+            "jd_recall_pct": round(emp["features"]["jd_recall"] * 100.0, 1),
+            "warnings": warnings,
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:180], "shortlist_percentile": 0}

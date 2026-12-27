@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+jobs.db
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+*.key
+*.pem
+reports/
+*.log
+data/shortlist_corpus_1000.jsonl
+resume.txt
+resume_ml.txt
