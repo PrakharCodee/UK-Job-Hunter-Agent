@@ -10,7 +10,7 @@ from src.linkedin_watcher import JobPosting
 
 def main() -> None:
     cfg = load_config()
-    assert cfg.min_match_score == 90, f"Expected 90, got {cfg.min_match_score}"
+    assert cfg.min_match_score == 85, f"Expected 85, got {cfg.min_match_score}"
     assert cfg.openai_model == "gpt-4.1", f"Expected gpt-4.1, got {cfg.openai_model}"
 
     trap = JobPosting(

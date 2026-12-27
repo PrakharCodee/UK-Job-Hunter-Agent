@@ -797,6 +797,10 @@ def _render_resume_html(
                         lbl, rest = skill_lines_source[line_idx].split(":", 1)
                         skill_lines_source[line_idx] = f"{lbl}: {skill_label}, {rest.strip()}"
 
+    from src.six_second_skim import pin_jd_skills_left_edge
+
+    skill_lines_source = pin_jd_skills_left_edge(skill_lines_source, job.title or "", job.description or "")
+
     skills_html_lines = []
     for line in skill_lines_source:
         line = line.strip()

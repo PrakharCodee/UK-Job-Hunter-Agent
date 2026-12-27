@@ -253,13 +253,20 @@ def process_job(
     # Generate tailored 1-page CV PDF (exact replica with hyperlinks), cover letter PDF, and ATS heatmap
     resume_pdf = generate_tailored_resume_pdf(job, analysis, resume_text, config.reports_dir)
     # Closed-loop 1,000-resume empirical critic gate on the generated PDF
-    pdf_gate = audit_tailored_pdf_gate(resume_pdf, job.description or "")
+    pdf_gate = audit_tailored_pdf_gate(resume_pdf, job.description or "", jd_title=job.title or "")
     shortlist_pct = int(pdf_gate.get("shortlist_percentile", 0))
+    skim_score = int(pdf_gate.get("six_sec_skim_score", 0))
+    skim_verdict = str(pdf_gate.get("six_sec_verdict", ""))
     if pdf_gate.get("corpus_size"):
         analysis.uk_flags.append(
             f"EMPIRICAL 1,000-RESUME GATE: {shortlist_pct}th percentile "
             f"(pages={pdf_gate.get('page_count')}, links={pdf_gate.get('clickable_uris')}, "
             f"JD recall={pdf_gate.get('jd_recall_pct')}%)"
+        )
+    if skim_score > 0:
+        analysis.uk_flags.append(
+            f"6s HUMAN HR SKIM: {skim_score}/100 ({skim_verdict}) | "
+            f"Human Naturalness: {pdf_gate.get('human_naturalness_pct', 100)}%"
         )
     if pdf_gate.get("warnings"):
         logger.warning("Tailored PDF critic warnings for %s: %s", job.company, pdf_gate["warnings"])

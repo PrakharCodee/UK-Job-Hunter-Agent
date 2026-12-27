@@ -350,6 +350,11 @@ def _send_telegram(
         badges.append("🎯 <b>SWEET SPOT</b>")
     if 0 < job.applicant_count < 25:
         badges.append(f"⚡ <b>LOW COMP ({job.applicant_count} apps)</b>")
+    for fl in analysis.uk_flags:
+        if fl.startswith("6s HUMAN HR SKIM:"):
+            short_skim = fl.split("|")[0].replace("6s HUMAN HR SKIM:", "6s SKIM:").strip()
+            badges.append(f"👁️ <b>{_esc(short_skim)}</b>")
+            break
     badge_line = f"{' | '.join(badges)}\n" if badges else ""
 
     # Build 1-tap copyable DM blocks for top 2 contacts (plus top verified alum if found!)

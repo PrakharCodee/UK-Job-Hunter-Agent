@@ -181,11 +181,13 @@ def score_resume_empirically(resume_text: str, jd_text: str = "") -> dict[str, A
     }
 
 
-def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "") -> dict[str, Any]:
-    """Closed-loop PDF quality gate: verifies 1-page layout, clickable URIs, zero hallucinations, and 1,000-resume percentile."""
+def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "", jd_title: str = "") -> dict[str, Any]:
+    """Closed-loop PDF quality gate: verifies 1-page layout, clickable URIs, zero hallucinations, 1,000-resume percentile, and 6-second human HR F-pattern skim."""
     if not pdf_path or not pdf_path.exists():
-        return {"ok": False, "error": "PDF file missing", "shortlist_percentile": 0}
+        return {"ok": False, "error": "PDF file missing", "shortlist_percentile": 0, "six_sec_skim_score": 0}
     try:
+        from src.six_second_skim import evaluate_six_second_skim
+
         reader = PdfReader(str(pdf_path))
         page_count = len(reader.pages)
         txt = "\n".join((p.extract_text() or "") for p in reader.pages)
@@ -199,8 +201,10 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "") -> dict[st
         fakes = [w for w in _FORBIDDEN_HALLUCINATIONS if re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", low)]
         emp = score_resume_empirically(txt, jd_text)
         nat = score_human_naturalness(txt)
+        skim = evaluate_six_second_skim(txt, jd_title=jd_title, jd_text=jd_text, require_uk_rtw=True)
         warnings: list[str] = list(emp.get("critic_notes") or [])
         warnings.extend(nat.get("flags") or [])
+        warnings.extend(skim.get("triggers") or [])
         if page_count != 1:
             warnings.append(f"Page count is {page_count} (target: 1 page)")
         if len(uris) < 3:
@@ -208,16 +212,25 @@ def audit_tailored_pdf_gate(pdf_path: Path | None, jd_text: str = "") -> dict[st
         if fakes:
             warnings.append(f"Hallucinated terms detected: {fakes}")
         return {
-            "ok": page_count == 1 and not fakes and emp["shortlist_percentile"] >= 70 and nat["human_naturalness_pct"] >= 75,
+            "ok": (
+                page_count == 1
+                and not fakes
+                and emp["shortlist_percentile"] >= 70
+                and nat["human_naturalness_pct"] >= 75
+                and skim["skim_score"] >= 75
+            ),
             "page_count": page_count,
             "clickable_uris": len(uris),
             "hallucinations": fakes,
             "shortlist_percentile": emp["shortlist_percentile"],
             "human_naturalness_pct": nat["human_naturalness_pct"],
+            "six_sec_skim_score": skim["skim_score"],
+            "six_sec_verdict": skim["verdict"],
+            "six_sec_fixations": skim["fixations"],
             "corpus_size": emp["corpus_size"],
             "metric_density": emp["features"]["metric_density"],
             "jd_recall_pct": round(emp["features"]["jd_recall"] * 100.0, 1),
             "warnings": warnings,
         }
     except Exception as exc:
-        return {"ok": False, "error": str(exc)[:180], "shortlist_percentile": 0}
+        return {"ok": False, "error": str(exc)[:180], "shortlist_percentile": 0, "six_sec_skim_score": 0}
