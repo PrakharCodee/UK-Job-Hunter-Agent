@@ -53,11 +53,37 @@ def extract_jd_priority_tools(jd_title: str, jd_text: str) -> list[str]:
     return in_title + in_body
 
 
+def split_top_level_commas(text: str) -> list[str]:
+    """Split a comma-separated skill list ONLY at top-level commas (never inside '(...)' parentheses)."""
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in text or "":
+        if ch in "([":
+            depth += 1
+            buf.append(ch)
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == "," and depth == 0:
+            item = "".join(buf).strip()
+            if item:
+                parts.append(item)
+            buf.clear()
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
 def pin_jd_skills_left_edge(skill_lines: list[str], jd_title: str, jd_text: str) -> list[str]:
     """
     Closed-loop F-Pattern Left-Edge Optimizer (backed by 1,050-resume empirical finding that
     Good-Fit resumes have 1.80x higher `left_edge_recall` than No-Fit resumes):
-    Reorders each 'Category: item1, item2, ...' skill row so JD-matched tools sit on the left edge.
+    Reorders each 'Category: item1, item2, ...' skill row so JD-matched tools sit on the left edge,
+    strictly preserving nested parenthetical groups like 'SQL (CTEs, window functions)'.
     """
     priority = extract_jd_priority_tools(jd_title, jd_text)
     if not priority:
@@ -69,7 +95,7 @@ def pin_jd_skills_left_edge(skill_lines: list[str], jd_title: str, jd_text: str)
             optimized.append(line)
             continue
         label, rest = line.split(":", 1)
-        items = [x.strip() for x in rest.split(",") if x.strip()]
+        items = split_top_level_commas(rest)
         if len(items) <= 2:
             optimized.append(line)
             continue

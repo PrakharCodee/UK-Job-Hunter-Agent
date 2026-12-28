@@ -297,12 +297,14 @@ UNVERIFIED_TOOLS_BLOCKLIST = (
 
 
 def _strip_unverified_tools_from_skill_line(line: str) -> str:
-    """Remove any unverified tool an LLM might hallucinate into tailored_skills (e.g. Looker, Tableau)."""
+    """Remove any unverified tool an LLM might hallucinate into tailored_skills (preserving '(...)' groups intact)."""
     if ":" not in line:
         return line
+    from src.six_second_skim import split_top_level_commas
+
     label, rest = line.split(":", 1)
     kept: list[str] = []
-    for raw_item in rest.split(","):
+    for raw_item in split_top_level_commas(rest):
         item = raw_item.strip().rstrip(".")
         low = item.lower()
         if not item:
@@ -409,7 +411,7 @@ def _rank_mu_sigma_bullets(jd_lower: str) -> list[str]:
             DEFAULT_MU_SIGMA_BULLETS[2],
         ),
         (
-            ("churn", "retention", "customer", "segmentation", "cohort", "product", "funnel", "conversion", "activation", "a/b", "experimentation", "lifecycle", "subscription", "window functions"),
+            ("churn", "retention", "customer", "audience", "audiences", "campaign", "campaigns", "marketing", "engagement", "agency", "segmentation", "cohort", "product", "funnel", "conversion", "activation", "a/b", "experimentation", "lifecycle", "subscription", "window functions"),
             DEFAULT_MU_SIGMA_BULLETS[3],
         ),
         (
@@ -1249,8 +1251,32 @@ def _has_term(text: str, term: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", text) is not None
 
 
+def _has_ats_term(text: str, term: str) -> bool:
+    """ATS-realistic term matcher supporting singular/plural stems ('dashboard' <-> 'dashboards') and hyphen variants ('forecasting models' <-> 'demand-forecasting models')."""
+    if _has_term(text, term):
+        return True
+    t = term.strip().lower()
+    if len(t) >= 4:
+        # Match plural 's' / 'es' (e.g. 'dashboard' matches 'dashboards', 'kpi' matches 'kpis')
+        stem = t[:-1] if t.endswith("s") and not t.endswith("ss") else t
+        if re.search(rf"(?<![a-z0-9]){re.escape(stem)}(?:s|es)?(?![a-z0-9])", text):
+            return True
+    # Hyphen/space normalization (e.g. 'forecasting models' matches 'demand-forecasting models')
+    norm_text = text.replace("-", " ")
+    norm_term = t.replace("-", " ")
+    if norm_term != t and _has_term(norm_text, norm_term):
+        return True
+    if len(norm_term) >= 4 and " " in norm_term:
+        if re.search(rf"(?<![a-z0-9]){re.escape(norm_term)}s?(?![a-z0-9])", norm_text):
+            return True
+    return False
+
+
 _TRUTHFUL_CV_SYNONYMS: dict[str, tuple[str, ...]] = {
     "automation": ("automated", "automating", "automate"),
+    "forecasting models": ("demand-forecasting models", "forecasting models", "xgboost"),
+    "audience analysis": ("customer cohorts", "cohort", "high-risk segments", "rfm"),
+    "audience segmentation": ("customer cohorts", "high-risk segments", "rfm"),
     "data modelling": ("schema modelling", "dimensional modelling", "star-schema", "star schema"),
     "data modeling": ("schema modelling", "dimensional modelling", "star-schema", "star schema"),
     "data pipelines": ("etl/elt pipelines", "etl pipelines", "pipelines", "dbt"),
@@ -1288,12 +1314,17 @@ def compute_ats_keyword_rows(
 ) -> tuple[int, int, int, list[dict[str, str]]]:
     """Compute accurate word-boundary ATS keyword coverage across ALL JD terms before slicing for display."""
     jd_lower = (job.description + " " + job.title).lower()
-    # Combine base resume + tailored skills/summary so the table reflects the actual tailored CV being sent
-    tailored_extra = " ".join([
+    # Combine base resume + rendered PDF bullets/projects + tailored skills/summary so the table reflects the ACTUAL tailored CV PDF sent
+    rendered_pdf_corpus = " ".join([
+        resume_text,
         analysis.tailored_summary or "",
         *(analysis.tailored_skills or []),
+        *DEFAULT_MU_SIGMA_BULLETS,
+        *DEFAULT_AGROCEL_BULLETS,
+        *DEFAULT_EXETER_OFFICER_BULLETS,
+        *(b for p in PROJECTS_STRUCTURED for b in p["bullets"]),
     ])
-    res_lower = f"{resume_text}\n{tailored_extra}".lower()
+    res_lower = rendered_pdf_corpus.lower()
 
     core_keywords = [
         "sql", "python", "pandas", "numpy", "power bi", "dax", "excel",
@@ -1326,7 +1357,7 @@ def compute_ats_keyword_rows(
         if not in_jd:
             continue
         synonyms = _TRUTHFUL_CV_SYNONYMS.get(kw_low, ())
-        in_resume = _has_term(res_lower, kw) or any(_has_term(res_lower, syn) for syn in synonyms)
+        in_resume = _has_ats_term(res_lower, kw) or any(_has_ats_term(res_lower, syn) for syn in synonyms)
         if in_resume:
             rows.append({
                 "keyword": kw,

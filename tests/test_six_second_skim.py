@@ -16,13 +16,23 @@ Administration: Diary management, travel booking, reception, stock checks, filin
 
 
 def main() -> None:
-    # 1. Test Left-Edge F-Pattern Skill Pinning (1.80x empirical lift on 1,050 resumes)
+    # 1. Test Left-Edge F-Pattern Skill Pinning (including nested parentheses regression check!)
     raw_skills = [
         "Backend & Data: FastAPI, REST APIs, Docker, PySpark, Git, Linux, Snowflake, dbt",
+        "Core Analytics: SQL (CTEs, window functions), Python (pandas, NumPy), Power BI (DAX, Power Query), Excel (PivotTables, XLOOKUP)",
     ]
-    pinned = pin_jd_skills_left_edge(raw_skills, "Analytics Engineer (Snowflake, dbt)", "Must have dbt and Snowflake.")
-    print("PINNED SKILLS:", pinned[0])
+    pinned = pin_jd_skills_left_edge(
+        raw_skills,
+        "Analytics Engineer (Snowflake, dbt, Excel, Power BI)",
+        "Must have dbt, Snowflake, Excel, and Power BI.",
+    )
+    print("PINNED SKILLS 0:", pinned[0])
+    print("PINNED SKILLS 1:", pinned[1])
     assert pinned[0].startswith("Backend & Data: dbt, Snowflake") or pinned[0].startswith("Backend & Data: Snowflake, dbt")
+    assert "Excel (PivotTables, XLOOKUP)" in pinned[1], f"Parenthesis group broken: {pinned[1]}"
+    assert "Power BI (DAX, Power Query)" in pinned[1], f"Parenthesis group broken: {pinned[1]}"
+    assert "SQL (CTEs, window functions)" in pinned[1], f"Parenthesis group broken: {pinned[1]}"
+    assert "Python (pandas, NumPy)" in pinned[1], f"Parenthesis group broken: {pinned[1]}"
 
     # 2. Test Prakhar's rendered ML CV PDF on the 1,050-resume empirically trained 3-agent panel
     pdf_path = Path(__file__).resolve().parent.parent / "reports" / "Prakhar_Sharma_ML_AI_CV.pdf"
