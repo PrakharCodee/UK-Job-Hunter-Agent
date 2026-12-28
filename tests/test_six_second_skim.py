@@ -31,7 +31,7 @@ def main() -> None:
     print("EMPIRICAL 1,050-TRAINED GATE (ML CV):", gate)
     assert gate["ok"], f"Expected gate ok=True, got {gate}"
     assert gate["corpus_size"] == 1050
-    assert len(gate["six_sec_panel"]) == 3
+    assert len(gate["six_sec_panel"]) == 4
     assert gate["six_sec_skim_score"] >= 85
 
     # 3. Test true No-Fit CV against AI/ML JD -> 3-Agent Panel must REJECT
@@ -58,11 +58,12 @@ def main() -> None:
         jury_report=gate["jury_report"],
     )
     email_html = build_html_email(dummy_job, dummy_analysis, contacts=[], resume_text="Python SQL PyTorch")
-    assert "6-Second Blind Reviewer Jury" in email_html
+    assert "4-Agent Blind Reviewer Jury" in email_html
     assert "Sarah (UK HR Screener, 6s)" in email_html
     assert "Dev (UK Tech &amp; Analytics Lead, 6s)" in email_html
     assert "Priya (UK Hiring Bar-Raiser)" in email_html
-    print("GMAIL HTML JURY SCORECARD VERIFIED!")
+    assert "Marcus (Hiring Manager — Bullet Impact)" in email_html
+    print("GMAIL HTML 4-AGENT JURY SCORECARD VERIFIED!")
     print("ALL EMPIRICAL 1,050-RESUME 6-SECOND PANEL TESTS PASSED!")
 
 

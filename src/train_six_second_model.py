@@ -177,6 +177,59 @@ def extract_six_second_features(resume_text: str, jd_text: str = "") -> dict[str
         hygiene -= 0.3
     hygiene = max(0.0, hygiene)
 
+    # 13-18. BELOW-THE-FOLD / EXPERIENCE & PROJECT BULLET IMPACT FEATURES (for Agent #4 — Marcus)
+    raw_lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    bullet_lines = [
+        ln.lstrip("-•* \t")
+        for ln in raw_lines
+        if ln.startswith(("-", "•", "*")) or (len(ln.split()) >= 9 and any(w in ACTION_VERBS for w in _tokenize(ln)[:3]))
+    ]
+    if not bullet_lines and len(all_words) > 80:
+        # Fallback for plain-paragraph corpus resumes without bullet glyphs: split sentences below word 70
+        body_after_70 = " ".join(all_words[70:])
+        bullet_lines = [s.strip() for s in re.split(r"[.!?\n]+", body_after_70) if len(s.strip().split()) >= 7]
+
+    bullets_blob = " \n ".join(bullet_lines)
+    bullets_low = bullets_blob.lower()
+    b_toks = set(_tokenize(bullets_low))
+    n_bullets = max(1, len(bullet_lines))
+
+    # 13. JD keyword recall specifically proven inside Experience/Project bullets
+    bullet_jd_recall = min(1.0, len(b_toks & jd_toks) / jd_denom) if (jd_toks and bullet_lines) else 0.3
+
+    # 14. Tech-proof ratio: fraction of JD/claimed tech tools actually demonstrated inside bullets
+    b_tech = {kw for kw in TECH_VOCAB if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", bullets_low)}
+    if jd_tech:
+        bullet_tech_proof = min(1.0, len(b_tech & jd_tech) / jd_tech_denom)
+    elif w130_tech:
+        bullet_tech_proof = min(1.0, len(b_tech & w130_tech) / max(1.0, float(len(w130_tech))))
+    else:
+        bullet_tech_proof = min(1.0, len(b_tech) / 5.0)
+
+    # 15. Quantified outcome bullet ratio: share of bullets carrying a concrete measurable result
+    outcome_bullets = sum(1 for b in bullet_lines if METRIC_RE.search(b))
+    bullet_outcome_ratio = min(1.0, outcome_bullets / float(n_bullets)) if bullet_lines else 0.0
+
+    # 16. Action-verb bullet lead ratio: share of bullets driven by active engineering/ownership verbs
+    action_bullets = sum(1 for b in bullet_lines if any(t in ACTION_VERBS for t in _tokenize(b)[:4]))
+    bullet_action_ratio = min(1.0, action_bullets / float(n_bullets)) if bullet_lines else 0.0
+
+    # 17. Causal Action + Tool/Method + Outcome chain ratio (full STAR/XYZ impact structure)
+    causal_bullets = sum(
+        1
+        for b in bullet_lines
+        if METRIC_RE.search(b)
+        and (
+            any(t in ACTION_VERBS for t in _tokenize(b)[:5])
+            or any(re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", b.lower()) for kw in TECH_VOCAB)
+        )
+    )
+    bullet_causal_ratio = min(1.0, causal_bullets / float(n_bullets)) if bullet_lines else 0.0
+
+    # 18. Bullet specificity bell curve (ideal 16-28 words per bullet; penalizes 5-word stubs & 50-word walls)
+    avg_b_wc = (sum(len(b.split()) for b in bullet_lines) / float(n_bullets)) if bullet_lines else 8.0
+    bullet_specificity = math.exp(-((avg_b_wc - 21.0) ** 2) / (2.0 * 10.0 ** 2))
+
     return {
         "top40_jd_recall": round(top40_jd_recall, 4),
         "top130_jd_recall": round(top130_jd_recall, 4),
@@ -190,6 +243,12 @@ def extract_six_second_features(resume_text: str, jd_text: str = "") -> dict[str
         "first_person_rate": round(first_person_rate, 4),
         "conciseness": round(conciseness, 4),
         "hygiene": round(hygiene, 4),
+        "bullet_jd_recall": round(bullet_jd_recall, 4),
+        "bullet_tech_proof": round(bullet_tech_proof, 4),
+        "bullet_outcome_ratio": round(bullet_outcome_ratio, 4),
+        "bullet_action_ratio": round(bullet_action_ratio, 4),
+        "bullet_causal_ratio": round(bullet_causal_ratio, 4),
+        "bullet_specificity": round(bullet_specificity, 4),
     }
 
 
@@ -329,21 +388,30 @@ def main() -> None:
         "hygiene",
     ]
 
-    # 3 Distinct Dummy Reviewer Agent Feature Subspaces (all learned strictly from the 1,050 resumes!)
+    # 4 Distinct Dummy Reviewer Agent Feature Subspaces (all learned strictly from the 1,050 resumes!)
     hr_features = ["top40_jd_recall", "role_align", "first_person_rate", "conciseness", "hygiene"]
     tech_features = ["left_edge_recall", "top130_tech_recall", "top130_jd_recall", "frontload_ratio", "top130_action_density"]
     bar_features = ["top130_tech_precision", "top130_metric_density", "top130_jd_recall", "conciseness", "first_person_rate"]
+    bullet_features = [
+        "bullet_jd_recall",
+        "bullet_tech_proof",
+        "bullet_outcome_ratio",
+        "bullet_action_ratio",
+        "bullet_causal_ratio",
+        "bullet_specificity",
+    ]
 
     overall_m = _train_and_eval_submodel(feats_list, labels, all_features)
     hr_m = _train_and_eval_submodel(feats_list, labels, hr_features)
     tech_m = _train_and_eval_submodel(feats_list, labels, tech_features)
     bar_m = _train_and_eval_submodel(feats_list, labels, bar_features)
+    bullet_m = _train_and_eval_submodel(feats_list, labels, bullet_features)
 
     # Compute Good-Fit vs No-Fit empirical feature averages across the 1,050 resumes
     good_idx = [i for i, y in enumerate(labels) if y == 1]
     bad_idx = [i for i, y in enumerate(labels) if y == 0]
     benchmarks = {}
-    for f in all_features:
+    for f in [*all_features, *bullet_features]:
         g_avg = sum(feats_list[i][f] for i in good_idx) / max(1, len(good_idx))
         b_avg = sum(feats_list[i][f] for i in bad_idx) / max(1, len(bad_idx))
         benchmarks[f] = {"good_fit_mean": round(g_avg, 4), "no_fit_mean": round(b_avg, 4)}
@@ -367,18 +435,23 @@ def main() -> None:
                 "persona": "Priya (Hiring Committee Bar-Raiser — 5.0-6.0s Proof & Precision Scan)",
                 **bar_m,
             },
+            "bullet_impact_auditor": {
+                "persona": "Marcus (Hiring Manager — Deep Experience & Project Bullet Impact Auditor)",
+                **bullet_m,
+            },
         },
         "empirical_benchmarks": benchmarks,
     }
 
     OUT_MODEL_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    print(f"TRAINED ON {len(rows)} LABELED RESUMES (525 Good Fit / 525 No Fit) — TOP 130 WORDS ONLY:")
-    print(f"  Overall 6s Model   -> 5-Fold CV Acc: {overall_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {overall_m['cv5_roc_auc']:.3f}")
-    print(f"  Agent 1 (HR 5s)    -> 5-Fold CV Acc: {hr_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {hr_m['cv5_roc_auc']:.3f}")
-    print(f"  Agent 2 (Tech F)   -> 5-Fold CV Acc: {tech_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {tech_m['cv5_roc_auc']:.3f}")
-    print(f"  Agent 3 (BarRaise) -> 5-Fold CV Acc: {bar_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {bar_m['cv5_roc_auc']:.3f}")
-    print("LEARNED WEIGHTS (Overall 6s Model):")
-    for f, w in zip(overall_m["feature_names"], overall_m["weights"]):
+    print(f"TRAINED ON {len(rows)} LABELED RESUMES (525 Good Fit / 525 No Fit):")
+    print(f"  Overall 6s Model     -> 5-Fold CV Acc: {overall_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {overall_m['cv5_roc_auc']:.3f}")
+    print(f"  Agent 1 (HR 5s)      -> 5-Fold CV Acc: {hr_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {hr_m['cv5_roc_auc']:.3f}")
+    print(f"  Agent 2 (Tech F)     -> 5-Fold CV Acc: {tech_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {tech_m['cv5_roc_auc']:.3f}")
+    print(f"  Agent 3 (BarRaise)   -> 5-Fold CV Acc: {bar_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {bar_m['cv5_roc_auc']:.3f}")
+    print(f"  Agent 4 (BulletImp)  -> 5-Fold CV Acc: {bullet_m['cv5_accuracy']*100:.1f}% | ROC-AUC: {bullet_m['cv5_roc_auc']:.3f}")
+    print("LEARNED WEIGHTS (Agent 4 — Marcus Bullet Impact Model):")
+    for f, w in zip(bullet_m["feature_names"], bullet_m["weights"]):
         print(f"  {f:24s}: {w:+.4f}  (GoodFit mean={benchmarks[f]['good_fit_mean']:.3f} vs NoFit mean={benchmarks[f]['no_fit_mean']:.3f})")
 
 

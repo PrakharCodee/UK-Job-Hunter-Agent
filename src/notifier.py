@@ -660,9 +660,10 @@ def build_html_email(
         jury_html = f"""
         <div style="margin:20px 0;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;background:#ffffff;">
           <div style="background:#0f172a;color:#ffffff;padding:11px 14px;">
-            <div style="font-size:14.5px;font-weight:700;">👁️ 6-Second Blind Reviewer Jury &amp; 1,050-Resume Audit</div>
+            <div style="font-size:14.5px;font-weight:700;">👁️ 4-Agent Blind Reviewer Jury (6s Skim + Bullet Impact) &amp; 1,050-Resume Audit</div>
             <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">
               <span style="background:{cons_bg};color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;">{_esc(cons_lbl)} ({jury_avg}/100 Avg)</span>
+              &nbsp;·&nbsp; Bullet Impact: <b>{int(jr.get("bullet_impact_score", jury_avg))}/100</b>
               &nbsp;·&nbsp; 1,050-Corpus: <b>{full_pct}th pct</b> (Full) / <b>{six_pct}th pct</b> (6s)
               &nbsp;·&nbsp; Human Naturalness: <b>{nat_pct}%</b>
             </div>

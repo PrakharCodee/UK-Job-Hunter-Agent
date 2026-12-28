@@ -235,6 +235,7 @@ def run_blind_jury_report(
     hr_emp = av.get("hr_screener_5s") or {}
     tech_emp = av.get("tech_lead_f_scanner") or {}
     bar_emp = av.get("bar_raiser_auditor") or {}
+    bul_emp = av.get("bullet_impact_auditor") or {}
 
     agents_list = [
         {
@@ -255,32 +256,42 @@ def run_blind_jury_report(
             "score": int(bar_emp.get("percentile_1050", 85)),
             "note": f"Full-page proof & precision check at {bar_emp.get('percentile_1050', 85)}th percentile vs 1,050-resume corpus.",
         },
+        {
+            "name": "Agent #4 — Marcus (Hiring Manager — Bullet Impact)",
+            "vote": bul_emp.get("vote", "SHORTLIST"),
+            "score": int(bul_emp.get("percentile_1050", 85)),
+            "note": f"Experience & project bullet impact at {bul_emp.get('percentile_1050', 85)}th percentile (driver: {bul_emp.get('top_positive_driver', 'bullet_jd_recall')}).",
+        },
     ]
     critiques: list[str] = list(emp.get("triggers") or [])
-    jury_source = "1,050-Resume Empirical Submodels"
+    jury_source = "1,050-Resume Empirical 4-Agent Submodels"
 
     top130, below_fold = _anonymize_cv_for_blind_jury(cv_text)
     prompt = (
-        "You are 3 independent, ruthless UK blind resume reviewers evaluating a PII-redacted tailored CV "
+        "You are 4 independent, ruthless UK blind resume reviewers evaluating a PII-redacted tailored CV "
         f"for the UK role: '{jd_title}'.\n"
         f"JD Summary: {(jd_text or '')[:850]}\n"
         f"1,050-Resume Empirical Benchmarks: Full-Page={full_page_percentile}th pct | "
-        f"6-Second Lexical={emp['skim_score']}th pct | Human Naturalness={human_naturalness_pct}%.\n\n"
-        f"=== CANDIDATE TOP 130 WORDS (EXACT 6-SECOND HUMAN SKIM WINDOW) ===\n{top130}\n\n"
-        f"=== REMAINING PAGE CONTEXT (BELOW WORD 130) ===\n{below_fold}\n\n"
-        "Evaluate 100% honestly (never inflate to 100/100; flag real seniority gaps, missing JD tools, or wasted words).\n"
+        f"6-Second Lexical={emp['skim_score']}th pct | Bullet-Impact={bul_emp.get('percentile_1050', 85)}th pct | "
+        f"Human Naturalness={human_naturalness_pct}%.\n\n"
+        f"=== CANDIDATE TOP 130 WORDS (EXACT 6-SECOND HUMAN SKIM WINDOW — SEEN BY AGENTS 1 & 2) ===\n{top130}\n\n"
+        f"=== EXPERIENCE & PROJECT BULLETS (BELOW WORD 130 — AUDITED BY AGENTS 3 & 4) ===\n{below_fold}\n\n"
+        "Evaluate 100% honestly (never inflate to 100/100; flag real seniority gaps, weak bullets, missing JD tools, or wasted words).\n"
         "Return STRICT JSON with exact schema:\n"
         "{\n"
         '  "hr_vote": "SHORTLIST" or "REJECT",\n'
         '  "hr_score": <int 0-100>,\n'
-        '  "hr_note": "<1 crisp sentence from Sarah (UK HR Screener, 6s scan)>",\n'
+        '  "hr_note": "<1 crisp sentence from Sarah (UK HR Screener, 6s scan of top 130 words)>",\n'
         '  "tech_vote": "SHORTLIST" or "REJECT",\n'
         '  "tech_score": <int 0-100>,\n'
         '  "tech_note": "<1 crisp sentence from Dev (Cynical UK Tech/Analytics Lead, 6s F-scan)>",\n'
         '  "bar_vote": "SHORTLIST" or "REJECT",\n'
         '  "bar_score": <int 0-100>,\n'
-        '  "bar_note": "<1 crisp sentence from Priya (UK Hiring Bar-Raiser, full-page proof check)>",\n'
-        '  "blind_critiques": ["<2-3 specific, honest blind watchouts or interview probe points for this exact JD>"]\n'
+        '  "bar_note": "<1 crisp sentence from Priya (UK Hiring Bar-Raiser, full-page cohesion)>",\n'
+        '  "bullet_vote": "SHORTLIST" or "REJECT",\n'
+        '  "bullet_score": <int 0-100>,\n'
+        '  "bullet_note": "<1 crisp sentence from Marcus (Hiring Manager auditing Action->Tool->Outcome impact of Experience & Project bullets)>",\n'
+        '  "blind_critiques": ["<2-3 specific, honest blind watchouts or weakest-bullet probe points for this exact JD>"]\n'
         "}"
     )
 
@@ -300,7 +311,7 @@ def run_blind_jury_report(
             if resp.ok:
                 raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
                 sem = json.loads(raw)
-                jury_source = "Live 3-Agent Blind LLM Jury + 1,050-Resume Empirical Benchmark"
+                jury_source = "Live 4-Agent Blind LLM Jury + 1,050-Resume Empirical Benchmark"
         except Exception:
             sem = None
 
@@ -316,11 +327,11 @@ def run_blind_jury_report(
                 messages=[{"role": "user", "content": prompt}],
             )
             sem = json.loads(chat.choices[0].message.content or "{}")
-            jury_source = "Live 3-Agent Blind LLM Jury + 1,050-Resume Empirical Benchmark"
+            jury_source = "Live 4-Agent Blind LLM Jury + 1,050-Resume Empirical Benchmark"
         except Exception:
             sem = None
 
-    if sem and all(k in sem for k in ("hr_vote", "tech_vote", "bar_vote")):
+    if sem and all(k in sem for k in ("hr_vote", "tech_vote", "bar_vote", "bullet_vote")):
         agents_list = [
             {
                 "name": "Agent #1 — Sarah (UK HR Screener, 6s)",
@@ -340,23 +351,33 @@ def run_blind_jury_report(
                 "score": max(0, min(100, int(sem.get("bar_score", 75)))),
                 "note": str(sem.get("bar_note", "")).strip(),
             },
+            {
+                "name": "Agent #4 — Marcus (Hiring Manager — Bullet Impact)",
+                "vote": "SHORTLIST" if str(sem.get("bullet_vote", "")).upper() == "SHORTLIST" else "REJECT",
+                "score": max(0, min(100, int(sem.get("bullet_score", 75)))),
+                "note": str(sem.get("bullet_note", "")).strip(),
+            },
         ]
         if isinstance(sem.get("blind_critiques"), list) and sem["blind_critiques"]:
             critiques = [str(c).strip() for c in sem["blind_critiques"] if str(c).strip()][:3]
 
     votes_shortlist = sum(1 for a in agents_list if a["vote"] == "SHORTLIST")
-    mean_score = int(round(sum(int(a["score"]) for a in agents_list) / max(1, len(agents_list))))
-    consensus_label = f"{votes_shortlist} / {len(agents_list)} {'SHORTLIST' if votes_shortlist >= 2 else 'REJECT'}"
+    total_agents = len(agents_list)
+    pass_majority = votes_shortlist >= 3 if total_agents == 4 else (votes_shortlist >= 2)
+    mean_score = int(round(sum(int(a["score"]) for a in agents_list) / max(1, total_agents)))
+    bullet_score = int(agents_list[-1]["score"]) if total_agents >= 4 else mean_score
+    consensus_label = f"{votes_shortlist} / {total_agents} {'SHORTLIST' if pass_majority else 'REJECT'}"
 
     emp["jury_source"] = jury_source
     emp["full_page_percentile"] = full_page_percentile
     emp["six_sec_lexical_percentile"] = emp["skim_score"]
+    emp["bullet_impact_score"] = bullet_score
     emp["human_naturalness_pct"] = human_naturalness_pct
     emp["agents"] = agents_list
     emp["panel_votes_shortlist"] = votes_shortlist
-    emp["panel_total"] = len(agents_list)
+    emp["panel_total"] = total_agents
     emp["consensus_label"] = consensus_label
     emp["jury_mean_score"] = mean_score
-    emp["skim_pass"] = votes_shortlist >= 2
+    emp["skim_pass"] = pass_majority
     emp["blind_critiques"] = critiques
     return emp
