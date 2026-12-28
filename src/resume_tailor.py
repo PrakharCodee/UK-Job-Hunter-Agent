@@ -877,31 +877,32 @@ def _render_resume_html(
   }}
   .header {{
     text-align: center;
-    margin-bottom: 5pt;
+    margin-bottom: 5.5pt;
   }}
   .name {{
-    font-size: 17pt;
+    font-size: 18.5pt;
     font-weight: 700;
     line-height: 1.15;
     margin: 0;
   }}
   .subtitle {{
-    font-size: 9.2pt;
+    font-size: {round(font_pt + 0.9, 2)}pt;
     font-weight: 700;
     letter-spacing: 0.2pt;
     margin: 2pt 0 1.5pt;
   }}
   .contact {{
-    font-size: 8.6pt;
+    font-size: {round(max(8.5, font_pt - 0.7), 2)}pt;
     margin: 0;
   }}
   .sec-title {{
-    font-size: 9.2pt;
+    font-size: {round(font_pt + 1.6, 2)}pt;
     font-weight: 700;
+    letter-spacing: 0.35pt;
     text-transform: uppercase;
-    border-bottom: 0.9pt solid #111111;
-    padding-bottom: 1.2pt;
-    margin: 6pt 0 3.5pt;
+    border-bottom: 1.1pt solid #111111;
+    padding-bottom: 1.4pt;
+    margin: 6.5pt 0 3.8pt;
   }}
   .summary {{
     margin: 0 0 2pt;

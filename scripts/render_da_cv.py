@@ -161,17 +161,18 @@ def _build_html(data: dict, font_pt: float, line_h: float, margin_v_mm: float) -
     padding: 0;
   }}
   a {{ color: #0563c1; text-decoration: underline; }}
-  .header {{ text-align: center; margin-bottom: 5.5pt; }}
-  .name {{ font-size: 17.5pt; font-weight: 700; line-height: 1.15; margin: 0; }}
-  .subtitle {{ font-size: 9.4pt; font-weight: 700; letter-spacing: 0.15pt; margin: 2pt 0 1.5pt; }}
-  .contact {{ font-size: 8.6pt; margin: 0; line-height: 1.3; }}
+  .header {{ text-align: center; margin-bottom: 6pt; }}
+  .name {{ font-size: 19pt; font-weight: 700; line-height: 1.15; margin: 0; }}
+  .subtitle {{ font-size: {round(font_pt + 0.9, 2)}pt; font-weight: 700; letter-spacing: 0.15pt; margin: 2.5pt 0 2pt; }}
+  .contact {{ font-size: {round(max(8.6, font_pt - 0.8), 2)}pt; margin: 0; line-height: 1.32; }}
   .sec-title {{
-    font-size: 9.3pt;
+    font-size: {round(font_pt + 1.6, 2)}pt;
     font-weight: 700;
+    letter-spacing: 0.35pt;
     text-transform: uppercase;
-    border-bottom: 0.9pt solid #111111;
-    padding-bottom: 1.2pt;
-    margin: 6.5pt 0 3.5pt;
+    border-bottom: 1.1pt solid #111111;
+    padding-bottom: 1.5pt;
+    margin: 7.5pt 0 4pt;
   }}
   .summary {{ margin: 0 0 2pt; text-align: left; }}
   .skill-row {{ margin: 1.4pt 0; }}

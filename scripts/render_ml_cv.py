@@ -11,46 +11,16 @@ OUTPUT_PDF = BASE_DIR / "reports" / "Prakhar_Sharma_ML_AI_CV.pdf"
 
 PROJECT_LINKS = {
     "AstraVeda": ("astraveda.uk", "https://astraveda.uk/"),
-    "Event-Driven UK Job-Search": ("GitHub", "https://github.com/PrakharCodee/UK-Job-Hunter-Agent"),
+    "UK Job-Search": ("GitHub", "https://github.com/PrakharCodee/UK-Job-Hunter-Agent"),
     "ResearchGPT": ("GitHub", "https://github.com/PrakharCodee/Research-gpt"),
     "Deep Learning Optimizer Benchmark": ("Hugging Face", "https://huggingface.co/PrakharCodee/Cifar_Benchmark"),
     "UK FCA Consumer Duty Redress Analysis": ("GitHub", "https://github.com/PrakharCodee/FCA-Consumer-Duty"),
 }
 
-METRIC_PATTERNS = (
-    r"\b1\.5\s+years\b",
-    r"\b25%(?=\s|[.,;:)]|$)",
-    r"\b7-day\b",
-    r"\b8\s+data\s+feeds\b",
-    r"\b30%(?=\s|[.,;:)]|$)",
-    r"\b6\s+hours/week\b",
-    r"\b5\s+operational\s+feeds\b",
-    r"\b45%(?=\s|[.,;:)]|$)",
-    r"\b15\s+manufacturing\s+defect\s+cases\b",
-    r"\b30\s+repeat\s+issues\b",
-    r"\b15\s+hours\b",
-    r"\b3-provider\s+model\s+failover\b",
-    r"\b7-worker\b",
-    r"\b24/7\b",
-    r"\b4,900\+\s+UK\s+jobs/week\b",
-    r"\b80\+\s+direct\s+ATS\s+boards\b",
-    r"\b1,050-resume\b",
-    r"\b2-way\b",
-    r"\b94\.7%(?=\s|[.,;:)]|$)",
-    r"\b22-model\b",
-    r"\b103\s+automated\s+tests\b",
-    r"\b10\s+student\s+reps\b",
-    r"\b1,000\s+CS\s+students\b",
-    r"\b15\s+student\s+feedback\s+surveys\b",
-    r"\b5\s+new\s+GPU\s+virtual\s+machines\b",
-)
-
 
 def _bold_metrics(text: str) -> str:
-    escaped = html.escape(text)
-    for pat in METRIC_PATTERNS:
-        escaped = re.sub(pat, lambda m: f"<b>{m.group(0)}</b>", escaped)
-    return escaped
+    # Keep natural, unbolded UK prose (avoids the "AI-formatted" bold-every-number look).
+    return html.escape(text)
 
 
 def _parse_resume_ml(raw: str) -> dict:
@@ -217,32 +187,33 @@ def _build_html(data: dict, font_pt: float, line_h: float, margin_v_mm: float) -
   }}
   .header {{
     text-align: center;
-    margin-bottom: 5.5pt;
+    margin-bottom: 6pt;
   }}
   .name {{
-    font-size: 17.5pt;
+    font-size: 19pt;
     font-weight: 700;
     line-height: 1.15;
     margin: 0;
   }}
   .subtitle {{
-    font-size: 9.4pt;
+    font-size: {round(font_pt + 0.9, 2)}pt;
     font-weight: 700;
     letter-spacing: 0.15pt;
-    margin: 2pt 0 1.5pt;
+    margin: 2.5pt 0 2pt;
   }}
   .contact {{
-    font-size: 8.6pt;
+    font-size: {round(max(8.6, font_pt - 0.7), 2)}pt;
     margin: 0;
-    line-height: 1.3;
+    line-height: 1.32;
   }}
   .sec-title {{
-    font-size: 9.3pt;
+    font-size: {round(font_pt + 1.6, 2)}pt;
     font-weight: 700;
+    letter-spacing: 0.35pt;
     text-transform: uppercase;
-    border-bottom: 0.9pt solid #111111;
-    padding-bottom: 1.2pt;
-    margin: 6.5pt 0 3.5pt;
+    border-bottom: 1.1pt solid #111111;
+    padding-bottom: 1.5pt;
+    margin: 7pt 0 3.8pt;
   }}
   .summary {{
     margin: 0 0 2pt;
