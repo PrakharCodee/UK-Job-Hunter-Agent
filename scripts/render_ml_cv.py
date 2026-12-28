@@ -34,6 +34,7 @@ def _parse_resume_ml(raw: str) -> dict:
         "PROFESSIONAL EXPERIENCE",
         "PROJECTS",
         "EDUCATION",
+        "CERTIFICATIONS",
         "LEADERSHIP",
     }
     for line in lines:
@@ -151,6 +152,19 @@ def _build_html(data: dict, font_pt: float, line_h: float, margin_v_mm: float) -
         else:
             edu_blocks.append(f'<div class="edu-row">{html.escape(inst)}</div>')
             i += 1
+
+    cert_rows = []
+    for cl in sec.get("CERTIFICATIONS", []):
+        left, _, right = cl.rpartition("|")
+        if not left:
+            left, right = cl, ""
+        cert_rows.append(
+            f'<div class="edu-row"><span>{html.escape(left.strip())}</span>'
+            f'<span class="role-dates">{html.escape(right.strip())}</span></div>'
+        )
+    cert_section = (
+        '<div class="sec-title">Certifications</div>' + "".join(cert_rows) if cert_rows else ""
+    )
 
     # Leadership
     lead_html = ""
@@ -295,6 +309,8 @@ def _build_html(data: dict, font_pt: float, line_h: float, margin_v_mm: float) -
 
   <div class="sec-title">Education</div>
   {''.join(edu_blocks)}
+
+  {cert_section}
 
   <div class="sec-title">Leadership</div>
   {lead_html}
