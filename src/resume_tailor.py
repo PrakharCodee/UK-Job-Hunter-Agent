@@ -33,39 +33,38 @@ RESUME_LINKS = {
 }
 
 DEFAULT_EXETER_OFFICER_BULLETS = [
-    "Analysed 15 student feedback datasets (500+ responses) in SQL and Python and shared findings with faculty, helping secure 5 new GPU virtual machines and clearer module prerequisites.",
-    "Led 10 student reps supporting around 1,000 Computer Science students and represented Exeter at UK NUS conferences.",
+    "Analysed student feedback surveys in SQL and Python and shared findings with faculty, helping secure new GPU virtual machines and clearer module prerequisites.",
+    "Coordinated Computer Science student reps and represented Exeter students in department and UK NUS meetings.",
 ]
 
 DEFAULT_MU_SIGMA_BULLETS = [
-    "Investigated recurring finance data errors across 8 feeds for a banking client and wrote automated SQL and Python checks that resolved 42 issues, cutting validation errors from 100 to 70 per 1,000 records and saving 6 hours/week.",
-    "Built and maintained Power BI dashboards (DAX, Power Query, drill-through views) for global retail teams, reducing weekly report prep from 20 hours to 11 hours.",
-    "Worked with commercial stakeholders to define 18 core KPIs and combine 5 sales and operations feeds into a star-schema SQL model, saving 12 hours of manual reconciliation each month.",
-    "Analysed customer cohorts and drop-off points in SQL and Python to identify 4 high-risk segments, working with business teams on retention tests that helped reduce churn from 8.0% to 6.8% over two quarters.",
-    "Built Python and SQL demand-forecasting models (XGBoost and lag features) for retail clients, reducing holdout forecast error by 25% compared to a 7-day moving average baseline.",
+    "Tracked down recurring finance data errors across banking feeds and wrote automated SQL and Python checks that cut validation errors by 30%.",
+    "Built and maintained Power BI dashboards (DAX, Power Query, drill-through views) for retail teams, cutting weekly report prep from 20 hours to 11 hours.",
+    "Worked with commercial stakeholders to agree core KPIs and combine sales and operations feeds into a clean star-schema SQL model for monthly reporting.",
+    "Analysed customer cohorts and drop-off points in SQL and Python to identify high-risk segments and support retention tests that lowered churn from 8.0% to 6.8%.",
+    "Built Python and SQL demand-forecasting models (XGBoost and lag features) for retail clients, reducing forecast error by 25% against a 7-day moving average.",
 ]
 
 DEFAULT_AGROCEL_BULLETS = [
-    "Used Excel PivotTables and Power Query to review 15 manufacturing defect cases, helping the operations team fix 30 issues and reduce repeat defects by 10%.",
-    "Built an Excel defect tracker and standardised monthly reporting for site managers, saving about 15 hours each month.",
+    "Reviewed manufacturing defect records in Excel (PivotTables, Power Query) and built a shared defect tracker that standardised monthly reporting for site managers.",
 ]
 
 PROJECTS_STRUCTURED = [
     {
         "title": "UK FCA Consumer Duty Redress Engine",
-        "stack": "PySpark • Snowflake • dbt • Power BI",
+        "stack": "Snowflake • dbt • SQL • Power BI",
         "url": "https://github.com/PrakharCodee/FCA-Consumer-Duty",
         "tags": (
             "snowflake", "pyspark", "spark", "dbt", "airflow", "etl", "elt", "star schema",
             "fintech", "bank", "banking", "finance", "financial", "fca", "consumer duty",
             "mi", "management information", "regulatory", "insurance", "wealth",
             "risk", "compliance", "audit", "governance", "a/b", "experimentation",
-            "monte carlo", "forecast", "forecasting", "power bi", "dax", "semantic",
+            "forecast", "forecasting", "power bi", "dax", "semantic",
             "data quality", "sql", "reconciliation", "lineage",
         ),
         "bullets": [
-            "Architected an end-to-end PySpark, Snowflake and dbt star-schema warehouse (22 models, 6 seeds, 103 automated data quality tests) integrating UK FCA firm complaints, Financial Ombudsman Service (FOS) uphold rates and Bank of England / ONS macro series.",
-            "Benchmarked complaint velocity across major UK banks, forecast quarterly £-redress surge risk against lagged Bank Rate, and ran a 2,000-draw A/B Monte Carlo remediation scenario model surfaced in Power BI.",
+            "Built a modular Snowflake and dbt star-schema warehouse with automated data-quality tests combining UK FCA firm complaints, Ombudsman uphold rates, and Bank of England macro data.",
+            "Compared complaint trends across major UK banks and surfaced quarterly redress risk views in Power BI.",
         ],
     },
     {
@@ -76,11 +75,11 @@ PROJECTS_STRUCTURED = [
             "customer", "rfm", "e-commerce", "ecommerce", "retail", "retention", "churn",
             "segmentation", "product", "funnel", "cohort", "conversion", "activation",
             "a/b", "experimentation", "subscription", "trading", "commercial", "margin",
-            "insight", "insights", "revenue", "sql", "window functions",
+            "insight", "insights", "revenue", "sql", "window functions", "audience",
         ),
         "bullets": [
-            "Evaluated 1.06 million UK retail transaction line items (UCI Online Retail II), building clean SQL CTE and window-function cohort tables with documented handling of cancellations, returns and missing customer IDs.",
-            "Analysed repeat-purchase funnels, revenue concentration and RFM customer lifecycle segments to quantify retention levers and prioritise targeted commercial engagement actions.",
+            "Cleaned large-scale UK online retail transaction records in SQL (CTEs, window functions), handling cancellations, returns, and missing customer IDs.",
+            "Mapped repeat-purchase funnels, revenue concentration, and RFM customer segments to highlight practical retention actions.",
         ],
     },
     {
@@ -93,23 +92,23 @@ PROJECTS_STRUCTURED = [
             "bootstrap", "experimentation", "a/b", "demand", "supply chain", "operations",
         ),
         "bullets": [
-            "Investigated 17,520 half-hourly UK NESO carbon-intensity observations, cross-validating SQL and Python calculations and evaluating time-series forecast accuracy using MAE and RMSE.",
-            "Modelled 35.35% lower emissions against a 17:00 UTC baseline across 361 complete days, testing robustness via sensitivity analysis, downside risk analysis and seven-day block bootstrapping.",
+            "Analysed half-hourly UK national grid carbon-intensity data in SQL and Python and evaluated time-series forecast baselines using MAE and RMSE.",
+            "Compared off-peak workload scheduling windows against an evening baseline and checked results with sensitivity analysis.",
         ],
     },
     {
         "title": "Housing Market Monitoring",
-        "stack": "Python • SQL • Time series analysis",
+        "stack": "Python • SQL • Time-series analysis",
         "url": "https://github.com/PrakharCodee/Housing-Market-Monitor",
         "tags": ("market", "housing", "time series", "property", "finance", "economic", "forecast", "regional", "rightmove", "zoopla"),
         "bullets": [
-            "Analysed HM Land Registry House Price Index data across 317 local-authority areas in England and Wales, identifying 51 markets with falling prices and weakening sales activity.",
-            "Cross-validated price and sales metrics in SQL and Python, tested reporting buffers and expanding-window forecasting baselines and built an interactive market review screen documenting data limitations.",
+            "Analysed HM Land Registry House Price Index data across local authorities in England and Wales to spot regions with falling prices and weaker sales volume.",
+            "Cross-checked price and sales series in SQL and Python and built a clean review view documenting reporting lags.",
         ],
     },
     {
         "title": "Food Hygiene Compliance Monitoring",
-        "stack": "Python • SQL • API analysis",
+        "stack": "Python • SQL • REST API • Power BI",
         "url": "https://github.com/PrakharCodee/Food-Compliance-Monitor",
         "tags": (
             "api", "compliance", "audit", "governance", "power bi", "public", "nhs",
@@ -117,8 +116,8 @@ PROJECTS_STRUCTURED = [
             "sla", "logistics", "reporting",
         ),
         "bullets": [
-            "Integrated 38,451 UK Food Standards Agency establishment records across six English city authorities via a paginated API, validating retrieval totals and separating rated and unrated establishments.",
-            "Standardised compliance comparisons across nine business types, developing a prioritised operational review queue, capacity scenarios and Power BI exports supported by auditable data quality checks and validated rate denominators.",
+            "Pulled UK Food Standards Agency establishment records across English city authorities via a paginated API, validating totals and separating unrated sites.",
+            "Standardised compliance comparisons across business types and prepared clean Power BI tables for inspection prioritisation.",
         ],
     },
 ]
@@ -355,47 +354,38 @@ def _detect_cv_track(headline_role: str, jd_lower: str) -> str:
 
 
 def _build_track_aware_summary(headline_role: str, jd_lower: str) -> str:
-    """Generate a razor-sharp, 100% truthful, NDA-safe UK summary tailored to the target hiring track."""
+    """Generate a calm, simple, plain-English UK summary tailored to the target hiring track (zero number-stuffing)."""
     display_role = _HEADLINE_TO_DISPLAY_ROLE.get((headline_role or "").upper(), "Data Analyst")
     track = _detect_cv_track(headline_role, jd_lower)
     if track == "product_experimentation":
         return (
-            f"UK-based {display_role} (MSc Generative AI, University of Exeter — Merit) specialising in SQL (CTEs, window functions), "
-            f"Python, Snowflake & dbt (22 modular models, 103 automated tests) and Power BI for product lifecycle and experimentation analytics. "
-            f"Partnered with product and commercial leads across Fortune 500 retail and CPG engagements to build retention cohort and funnel models "
-            f"evaluating A/B retention interventions (15% relative churn drop, 8.0% to 6.8%), unified 18 governed KPIs, and built statistical sensitivity, "
-            f"block-bootstrapping and 1.06M-row repeat-purchase analyses. Backed by UK stakeholder leadership at Exeter (two adopted policy decisions)."
+            f"UK-based {display_role} (MSc Generative AI, University of Exeter, Merit) with 18 months of commercial experience "
+            f"at Mu Sigma working in SQL (CTEs, window functions), Python, Power BI, Snowflake, and dbt. "
+            f"Experienced in customer cohort and funnel analysis, retention testing, and building clean self-serve datasets "
+            f"for product and commercial teams."
         )
     if track == "bi_powerbi":
         return (
-            f"UK-based {display_role} (MSc Generative AI, University of Exeter — Merit) specialising in Power BI semantic modelling, "
-            f"DAX performance optimisation (CALCULATE, time-intelligence), Power Query, SQL star-schema design and Python automation. "
-            f"Owned enterprise Power BI executive dashboards cutting weekly reporting prep by 45% (20 to 11 hrs/week), unified five feeds "
-            f"into a governed 18-KPI star schema (-12 hrs/month reconciliation), and remediated 42 finance data-quality defects (-30% validation "
-            f"exceptions). Backed by Snowflake/dbt cloud warehousing and senior UK stakeholder reporting at the University of Exeter."
+            f"UK-based {display_role} (MSc Generative AI, University of Exeter, Merit) with 18 months of commercial experience "
+            f"at Mu Sigma building Power BI dashboards (DAX, Power Query), star-schema SQL models, and automated Python data checks. "
+            f"Focused on clear executive reporting, reliable KPI definitions, and cutting manual spreadsheet work."
         )
     if track == "regulatory_mi_dq":
         return (
-            f"UK-based {display_role} (MSc Generative AI, University of Exeter — Merit) specialising in governed SQL/Python MI reporting, "
-            f"automated data-quality controls, Power BI (DAX) executive packs and Snowflake/dbt lineage. Remediated 42 high-materiality "
-            f"finance data defects ($3M–$6M/hour exposure; 15 top priorities closed in 12 weeks) for a Tier-1 global bank—cutting validation "
-            f"exceptions by 30% and weekly MI prep by 45%. Built the UK FCA Consumer Duty Redress Engine (22 Snowflake/dbt models, 103 automated "
-            f"data tests) and presented evidence-based governance packs to senior University of Exeter leadership."
+            f"UK-based {display_role} (MSc Generative AI, University of Exeter, Merit) with 18 months of commercial experience "
+            f"at Mu Sigma working on SQL and Python MI reporting, automated data-quality checks, Power BI packs, and Snowflake/dbt models. "
+            f"Comfortable working with finance and compliance data where accuracy and clear documentation matter."
         )
     if track == "commercial_retail_forecasting":
         return (
-            f"UK-based {display_role} (MSc Generative AI, University of Exeter — Merit) specialising in SQL, Python, Power BI (DAX) and "
-            f"Advanced Excel (PivotTables, Power Query) for commercial trading KPIs, demand forecasting and operational root-cause MI. "
-            f"Unified five commercial and sales feeds into a governed 18-KPI star schema (-12 hrs/month reconciliation), cut retail forecast "
-            f"RMSE by 25% via XGBoost, supported a 15% relative churn reduction across Fortune 500 retail and CPG engagements, and eliminated "
-            f"30 manufacturing defects (-10% recurrence, -15 hrs/month). Backed by executive stakeholder briefings at the University of Exeter."
+            f"UK-based {display_role} (MSc Generative AI, University of Exeter, Merit) with 18 months of commercial experience "
+            f"at Mu Sigma using SQL, Python, Power BI, and Excel (PivotTables, Power Query) for trading KPIs, demand forecasting, "
+            f"and operational reporting across retail and banking teams."
         )
     return (
-        f"UK-based {display_role} (MSc Generative AI, University of Exeter — Merit) with commercial consulting delivery in SQL, Python, "
-        f"Power BI (DAX), Snowflake, dbt and Advanced Excel. Delivered quantified impact across Fortune 500 banking and retail/CPG "
-        f"engagements—cutting weekly executive BI prep by 45% (20 to 11 hrs/week), remediating 42 high-materiality finance data defects "
-        f"($3M–$6M/hour exposure, -30% exceptions), unifying 18 governed KPIs in SQL star schemas, and supporting a 15% relative churn "
-        f"reduction. Proven UK stakeholder leadership at the University of Exeter and UK regulatory data builds."
+        f"UK-based {display_role} (MSc Generative AI, University of Exeter, Merit) with 18 months of commercial analytics "
+        f"experience at Mu Sigma in SQL, Power BI (DAX), Python, Snowflake, dbt, and Excel. Comfortable turning messy operational "
+        f"feeds into clean star-schema tables, automated dashboards, and plain-English insights for business teams."
     )
 
 
