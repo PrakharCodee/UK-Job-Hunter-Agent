@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import gc
 import html
 import logging
 import re
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +15,8 @@ from src.ai_analyzer import AnalysisResult
 from src.linkedin_watcher import JobPosting, is_ml_ai_role
 
 logger = logging.getLogger(__name__)
+# Serialize WeasyPrint/Cairo renders across worker threads so 1GB Micro VMs never OOM/swap-lock!
+_WEASYPRINT_RENDER_LOCK = threading.Lock()
 
 # Exact hyperlinks extracted from Prakhar Sharma's original Resume.pdf
 RESUME_LINKS = {
@@ -1035,23 +1039,26 @@ def generate_tailored_resume_pdf(
         return HTML(string=html_doc).render()
 
     try:
-        lo, hi = 7.3, 10.4
-        best_doc = None
-        best_pt = lo
-        doc_hi = _layout(hi)
-        if len(doc_hi.pages) <= 1:
-            best_doc, best_pt = doc_hi, hi
-        else:
-            for _ in range(6):
-                mid = (lo + hi) / 2
-                doc_mid = _layout(mid)
-                if len(doc_mid.pages) <= 1:
-                    best_doc, best_pt, lo = doc_mid, mid, mid
-                else:
-                    hi = mid
-            if best_doc is None:
-                best_doc, best_pt = _layout(7.3), 7.3
-        best_doc.write_pdf(str(output_path))
+        with _WEASYPRINT_RENDER_LOCK:
+            lo, hi = 7.3, 10.4
+            best_doc = None
+            best_pt = lo
+            doc_hi = _layout(hi)
+            if len(doc_hi.pages) <= 1:
+                best_doc, best_pt = doc_hi, hi
+            else:
+                for _ in range(5):
+                    mid = (lo + hi) / 2
+                    doc_mid = _layout(mid)
+                    if len(doc_mid.pages) <= 1:
+                        best_doc, best_pt, lo = doc_mid, mid, mid
+                    else:
+                        hi = mid
+                if best_doc is None:
+                    best_doc, best_pt = _layout(7.3), 7.3
+            best_doc.write_pdf(str(output_path))
+            del best_doc
+            gc.collect()
         logger.info("Generated full-page 1-page tailored CV PDF (%.2f pt) -> %s", best_pt, output_path.name)
         return output_path
     except Exception as exc:
