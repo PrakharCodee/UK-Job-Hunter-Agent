@@ -455,6 +455,9 @@ EXCLUDED_TITLE_PATTERNS = (
 BLOCKED_LEADGEN_COMPANIES = (
     "equity house",
     "mentorhero",
+    "cv-bridge",
+    "cv bridge",
+    "cvbridge",
 )
 
 

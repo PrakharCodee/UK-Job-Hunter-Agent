@@ -43,6 +43,7 @@ from src.multisource_watcher import (
 )
 from src.notifier import notify_all, save_markdown_report, send_daily_heartbeat_email
 from src.resume_tailor import (
+    compute_ats_keyword_rows,
     generate_tailored_resume_pdf,
     generate_cover_letter_pdf,
     generate_ats_heatmap_html,
@@ -251,20 +252,95 @@ def process_job(
     )
 
     # Generate tailored 1-page CV PDF (exact replica with hyperlinks), cover letter PDF, and ATS heatmap
+    from pypdf import PdfReader
+
+    MIN_ATS_COVERAGE_PCT = 70
+
+    def _evaluate_rendered_cv(pdf_file: Path) -> tuple[dict, int, int, int]:
+        if pdf_file and pdf_file.exists():
+            try:
+                analysis.rendered_pdf_text = "\n".join(
+                    (p.extract_text() or "") for p in PdfReader(str(pdf_file)).pages
+                )
+            except Exception:
+                analysis.rendered_pdf_text = ""
+            gate = audit_tailored_pdf_gate(
+                pdf_file,
+                job.description or "",
+                jd_title=job.title or "",
+                openai_api_key=config.openai_api_key or "",
+                gemini_api_key=config.gemini_api_key or "",
+            )
+        else:
+            analysis.rendered_pdf_text = ""
+            gate = {"ok": True, "shortlist_percentile": 0, "six_sec_skim_score": 0, "jury_report": {}}
+        cov_pct, m_cnt, tot_jd, _ = compute_ats_keyword_rows(job, analysis, resume_text)
+        return gate, cov_pct, m_cnt, tot_jd
+
     resume_pdf = generate_tailored_resume_pdf(job, analysis, resume_text, config.reports_dir)
-    # Closed-loop 1,000-resume empirical critic gate on the generated PDF
-    pdf_gate = audit_tailored_pdf_gate(
-        resume_pdf,
-        job.description or "",
-        jd_title=job.title or "",
-        openai_api_key=config.openai_api_key or "",
-        gemini_api_key=config.gemini_api_key or "",
-    )
+    pdf_gate, ats_cov, ats_matched, ats_total = _evaluate_rendered_cv(resume_pdf)
+
+    # Closed-loop 1-pass auto-repair: if LLM skills/summary diluted ATS recall or failed the 1,050-resume gate,
+    # rebuild from clean verified base + deterministic truthful ATS phrase weaver and re-verify!
+    ats_low = ats_total >= 4 and ats_cov < 75
+    pdf_failed = bool(resume_pdf and resume_pdf.exists() and not pdf_gate.get("ok"))
+    if (ats_low or pdf_failed) and (analysis.tailored_skills or analysis.tailored_summary):
+        logger.info(
+            "Running closed-loop CV repair for %s at %s (initial ATS=%d%% [%d/%d], pdf_gate_ok=%s)",
+            job.title,
+            job.company,
+            ats_cov,
+            ats_matched,
+            ats_total,
+            pdf_gate.get("ok"),
+        )
+        analysis.tailored_skills = []
+        analysis.tailored_summary = ""
+        resume_pdf = generate_tailored_resume_pdf(job, analysis, resume_text, config.reports_dir)
+        pdf_gate, ats_cov, ats_matched, ats_total = _evaluate_rendered_cv(resume_pdf)
+
+    # HARD QUALITY & ATS GATE: never email a tailored CV that fails minimum ATS keyword coverage or PDF gate
+    ats_gate_failed = ats_total >= 4 and ats_cov < MIN_ATS_COVERAGE_PCT
+    pdf_gate_failed = bool(resume_pdf and resume_pdf.exists() and not pdf_gate.get("ok"))
+    if not force and (ats_gate_failed or pdf_gate_failed):
+        gated_score = min(analysis.match_score, max(0, config.min_match_score - 1))
+        logger.warning(
+            "BLOCKED alert for %s at %s — failed ATS/PDF gate (ATS=%d%% [%d/%d], min=%d%%, pdf_gate_ok=%s, full_pct=%s, warnings=%s)",
+            job.title,
+            job.company,
+            ats_cov,
+            ats_matched,
+            ats_total,
+            MIN_ATS_COVERAGE_PCT,
+            pdf_gate.get("ok"),
+            pdf_gate.get("shortlist_percentile"),
+            pdf_gate.get("warnings"),
+        )
+        store.mark_seen(
+            job_id=job.job_id,
+            title=job.title,
+            company=job.company,
+            location=job.location,
+            url=job.url,
+            match_score=gated_score,
+            report_path="ats_or_pdf_gate_skip",
+        )
+        return {
+            "match_score": gated_score,
+            "shortlist_percentile": int(pdf_gate.get("shortlist_percentile", 0)),
+            "ats_coverage_pct": ats_cov,
+            "alerted": False,
+        }
+
     analysis.jury_report = pdf_gate.get("jury_report") or {}
     shortlist_pct = int(pdf_gate.get("shortlist_percentile", 0))
     skim_score = int(pdf_gate.get("six_sec_skim_score", 0))
     jury_avg = int(pdf_gate.get("jury_mean_score", skim_score))
     consensus = str(analysis.jury_report.get("consensus_label") or pdf_gate.get("six_sec_verdict", ""))
+    if ats_total > 0:
+        analysis.uk_flags.append(
+            f"ATS KEYWORD GATE PASSED: {ats_cov}% ({ats_matched}/{ats_total} JD keywords matched)"
+        )
     if pdf_gate.get("corpus_size"):
         analysis.uk_flags.append(
             f"EMPIRICAL 1,050-RESUME GATE: {shortlist_pct}th pct (Full) · {skim_score}th pct (6s) "

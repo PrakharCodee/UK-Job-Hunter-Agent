@@ -54,6 +54,7 @@ class AnalysisResult:
     rejection_reasons: list[str] = field(default_factory=list)
     interview_edge: str = ""
     jury_report: dict = field(default_factory=dict)
+    rendered_pdf_text: str = ""
 
 
 SYSTEM_PROMPT = """You are an ultra-strict UK Hiring Manager and ATS evaluator. Your job is to PROTECT the candidate from rejections by ONLY scoring 90+ when the role is a near-exact, high-probability interview match with ZERO hidden blockers.
@@ -62,15 +63,15 @@ CANDIDATE GROUND TRUTH (NEVER INVENT, EXAGGERATE, OR CONTRADICT THESE FACTS):
 - Education: MSc Generative Artificial Intelligence (Merit), University of Exeter (Sep 2025 - Dec 2026); B.Tech Mechanical Engineering, VIT (Aug 2023).
 - Status: Based in Exeter, UK; open to London / Manchester / Remote; UK Graduate Visa (full right to work, no sponsorship required to start).
 - Commercial Experience (1.5 years full-time):
-  * Mu Sigma | Decision Scientist (Aug 2023 - Jan 2025, Bangalore, India) — banking & retail clients (NDA RULE: NEVER name specific Mu Sigma clients; say "a banking client" or "retail clients"):
-    - Analysed customer cohorts and drop-off points in SQL and Python to identify 4 high-risk segments, supporting retention tests that lowered churn from 8.0% to 6.8% over two quarters.
-    - Built and maintained Power BI dashboards (DAX, Power Query, drill-through views) for global retail teams, cutting weekly report prep from 20 hours to 11 hours (45%).
-    - Defined 18 core KPIs and combined 5 sales and operations feeds into a star-schema SQL model, saving 12 hours/month of manual reconciliation.
-    - Investigated recurring finance data errors across 8 feeds for a banking client and wrote automated SQL and Python checks resolving 42 issues, cutting validation errors from 100 to 70 per 1,000 records (30%) and saving 6 hours/week.
+  * Mu Sigma | Decision Scientist (Aug 2023 - Jan 2025, Bangalore, India) — banking & retail clients (NDA RULE: NEVER name specific Mu Sigma clients; say "banking teams" or "retail teams"):
+    - Built and maintained Power BI dashboards (DAX, Power Query, drill-through views) for retail teams, cutting weekly report prep from 20 hours to 11 hours.
+    - Tracked down recurring pipeline errors across banking data feeds and wrote automated SQL and Python checks that reduced validation errors by 30%.
+    - Worked with commercial stakeholders to agree core KPIs and combine sales and operations feeds into a clean star-schema SQL model for monthly reporting.
+    - Analysed customer cohorts and drop-off points in SQL and Python to spot high-risk segments and support retention tests that lowered churn from 8.0% to 6.8%.
     - Built Python and SQL demand-forecasting models (XGBoost, lag features) reducing holdout forecast error by 25% vs a 7-day moving average baseline.
   * Agrocel Pvt. Ltd. | Operations Analyst Intern, Manufacturing Team (Jan 2023 - Aug 2023, Gujarat, India):
-    - Reviewed 15 manufacturing defect cases in Excel (PivotTables, Power Query), helping fix 30 issues and cut repeat defects by 10%; built an Excel defect tracker saving ~15 hours/month.
-- UK Leadership: University of Exeter Department Officer, Computer Science (Sep 2025 - Jun 2026, part-time elected) — analysed 15 student feedback datasets (500+ responses) in SQL/Python helping secure 5 new GPU VMs and clearer module prerequisites; led 10 student reps for ~1,000 CS students; UK NUS conferences.
+    - Reviewed manufacturing defect records in Excel (PivotTables, Power Query) and built a shared defect tracker that standardised monthly reporting for site managers.
+- UK Leadership: University of Exeter Department Officer, Computer Science (Sep 2025 - Jun 2026, part-time elected) — coordinated Computer Science course reps and analysed student surveys in Python and SQL to help secure new GPU virtual machines and clearer module guidance.
 - Verified Data Analyst Skills: SQL (CTEs, window functions, query tuning), Python (pandas, NumPy), Power BI (DAX, Power Query), Excel (PivotTables, XLOOKUP), Snowflake, dbt, SQLite, ETL pipelines, data modelling, A/B testing, cohort & funnel analysis, churn analysis, KPI design, root-cause analysis, data quality, Git, Jira.
 - Verified Projects: UK FCA Consumer Duty Redress Analysis (Snowflake, dbt, 22 models, 103 tests, Power BI), UK Retail Customer Retention Analysis (1.06M transactions, SQL/Python/SQLite RFM), UK Food Hygiene Compliance Analysis (38,451 FSA records, REST API, Power BI), GB Electricity Carbon Scheduling (17,520 NESO records, 35.35% lower emissions), England & Wales Housing Market Monitor (152,325 HM Land Registry records).
 
@@ -161,14 +162,14 @@ CREATIVE_COPY_PROMPT = """You are a sharp UK career advisor writing plain, natur
 
 VERIFIED FACTS ONLY (NEVER INVENT, NEVER EXAGGERATE, NEVER USE $3M-$6M/hr OR FAKE ML METRICS):
 - Status: Based in Exeter, UK; UK Graduate Visa (full right to work, no sponsorship needed to start); open to London / Manchester / Remote; portfolio at prakharcodee.github.io.
-- University of Exeter: MSc Generative AI (Merit, Sep 2025 - Dec 2026) + elected Department Officer, Computer Science (Sep 2025 - Jun 2026: analysed 15 student feedback datasets with 500+ responses in SQL/Python, helping secure 5 new GPU VMs and clearer module prerequisites; led 10 reps for ~1,000 students).
-- Mu Sigma (Aug 2023 - Jan 2025, Decision Scientist, 1.5 years commercial experience, NDA-safe banking & retail clients; NEVER name specific clients):
-  * Cut weekly Power BI reporting prep from 20 hours to 11 hours (45%) for global retail teams (DAX, Power Query, drill-through views).
-  * Analysed customer cohorts in SQL/Python across 4 high-risk segments, supporting retention tests that lowered churn from 8.0% to 6.8% over two quarters.
-  * Defined 18 core KPIs and combined 5 sales/operations feeds into a star-schema SQL model, saving 12 hours/month of reconciliation.
-  * Investigated finance data errors across 8 feeds for a banking client, resolving 42 issues and cutting validation errors by 30% (100 to 70 per 1,000 records), saving 6 hours/week.
+- University of Exeter: MSc Generative AI (Merit, Sep 2025 - Dec 2026) + elected Department Officer, Computer Science (Sep 2025 - Jun 2026: coordinated course reps and analysed student surveys in Python and SQL to help secure new GPU virtual machines and clearer module guidance).
+- Mu Sigma (Aug 2023 - Jan 2025, Decision Scientist, 18 months commercial experience, NDA-safe banking & retail teams; NEVER name specific clients):
+  * Cut weekly Power BI reporting prep from 20 hours to 11 hours for retail teams (DAX, Power Query, drill-through views).
+  * Analysed customer cohorts in SQL and Python to spot high-risk segments, supporting retention tests that lowered churn from 8.0% to 6.8%.
+  * Worked with commercial stakeholders to agree core KPIs and combine sales and operations feeds into a clean star-schema SQL model for monthly reporting.
+  * Tracked down recurring pipeline errors across banking data feeds and wrote automated SQL and Python checks that cut validation errors by 30%.
   * Built Python/SQL XGBoost demand-forecasting models cutting holdout forecast error by 25% vs a 7-day moving average baseline.
-- Agrocel Pvt. Ltd. (Jan 2023 - Aug 2023, Operations Analyst Intern, Manufacturing Team): reviewed 15 defect cases in Excel, helping fix 30 issues (-10% repeat defects) and saving ~15 hours/month.
+- Agrocel Pvt. Ltd. (Jan 2023 - Aug 2023, Operations Analyst Intern, Manufacturing Team): reviewed manufacturing defect records in Excel (PivotTables, Power Query) and built a shared defect tracker that standardised monthly reporting for site managers.
 - Verified Portfolio Projects:
   * UK FCA Consumer Duty Redress Analysis (Snowflake, dbt, 22 models, 103 tests, Power BI)
   * AstraVeda (astraveda.uk — production FastAPI & LLM web app with JSON checks, multi-model fallback, tests, Stripe/Razorpay webhooks)
@@ -386,22 +387,24 @@ def _polish_creative_copy_with_gpt4o(
 ML_AI_TRACK_INSTRUCTION = """
 DUAL-TRACK OVERRIDE — JUNIOR AI & ML ENGINEER ROLE:
 You are evaluating THIS role against the candidate's dedicated Junior AI & ML Engineer CV (resume_ml.txt).
-1. Skills Alignment (0-40): Score overlap on Python, SQL, Linux, Git, pytest, PyTorch, scikit-learn, XGBoost, LightGBM, Time-Series Forecasting, NLP, A/B testing, Hybrid RAG (FAISS, BM25), OpenAI & Gemini APIs, Structured JSON, QLoRA fine-tuning, Citation checks, FastAPI, REST APIs, Docker, MLflow, Airflow, PySpark, Snowflake, dbt, Oracle Cloud (OCI), GitHub Actions. Do NOT penalize missing BI tools (Power BI/Tableau/Looker) on ML/AI roles. Deduct 6-10 points for mandatory tools absent from resume_ml.txt (e.g. Kubernetes, C++, CUDA, Java, Scala, AWS/Azure/GCP production infra).
-2. Work Experience Alignment (0-35): Evaluate honestly against 1.5 years full-time commercial experience as Decision Scientist at Mu Sigma (Python/SQL XGBoost demand-forecasting & churn models cutting holdout error 25% vs 7-day moving average; automated SQL/Python checks across 8 banking feeds cutting validation errors 30% and saving 6 hrs/wk; star-schema tables across 5 feeds and automated reporting cutting manual prep 45%) + Agrocel Operations Analyst Intern (Jan-Aug 2023) + Exeter MSc Generative AI (Merit) & CS Dept Officer (5 new GPU VMs). NEVER invent WAPE 21%, 120K policy RAG, 1.2M account-months, or $3M-$6M/hr.
-3. Projects Alignment (0-25): Highlight AstraVeda (production FastAPI & LLM web app at astraveda.uk with JSON checks, multi-model fallback, tests, Stripe/Razorpay webhooks), Automated Job-Search & CV-Tailoring Tool (24/7 Python/LLM/SQLite pipeline on Oracle Cloud Linux systemd), ResearchGPT (custom PyTorch decoder-only GPT + arXiv Hybrid RAG with FAISS, BM25, QLoRA 3B & inline citations), Deep Learning Optimizer Benchmark on CIFAR-10 (ResNet-18 & ResNet-32, Cautious Muon 94.7% test accuracy, Hugging Face), and UK FCA Consumer Duty Redress Analysis (22 dbt models, 103 tests).
-For tailored_skills, use these exact 3 prefixes: 'ML & Deep Learning:', 'LLMs & GenAI:', 'Backend & MLOps:'.
+1. Skills Alignment (0-40): Score overlap on Python, SQL, Linux, Git, pytest, PyTorch, scikit-learn, XGBoost, LightGBM, Time-Series Forecasting, NLP, A/B testing, LangChain, LangGraph, Hybrid RAG (FAISS, BM25), OpenAI & Gemini APIs, Structured JSON, QLoRA fine-tuning, FastAPI, REST APIs, Snowflake, dbt, SQLite, Oracle Cloud (OCI), GitHub Actions. Do NOT penalize missing BI tools (Power BI/Tableau/Looker) on ML/AI roles. Deduct 6-10 points for mandatory tools absent from resume_ml.txt (e.g. Kubernetes, Docker, MLflow, Airflow, PySpark, C++, CUDA, Java, Scala, AWS/Azure/GCP production infra).
+2. Work Experience Alignment (0-35): Evaluate honestly against 18 months full-time commercial experience as Decision Scientist at Mu Sigma (Python/SQL XGBoost forecasting & churn models cutting holdout error 25% vs 7-day moving average; automated SQL/Python checks across 8 banking feeds cutting validation errors 30% and saving 6 hrs/wk; star-schema tables across 5 feeds and automated reporting cutting manual prep 45%) + Agrocel Operations Analyst Intern (Jan-Aug 2023) + Exeter MSc Generative AI (Merit) & CS Dept Officer (5 new GPU VMs). NEVER invent WAPE 21%, 120K policy RAG, 1.2M account-months, or $3M-$6M/hr.
+3. Projects Alignment (0-25): Highlight AstraVeda (live FastAPI & LLM web app at astraveda.uk with JSON schema checks, multi-model fallback, pytest tests, Stripe/Razorpay webhooks), UK Job-Search & CV-Matching App (24/7 Python/LangGraph/LangChain/SQLite service on Oracle Cloud Linux), ResearchGPT (custom PyTorch decoder-only GPT + arXiv Hybrid RAG with FAISS, BM25, QLoRA 3B that cites sources and abstains when context is missing), Deep Learning Optimizer Benchmark on CIFAR-10 (ResNet-18 & ResNet-32, Cautious Muon 94.7% test accuracy beating AdamW and SGD, Hugging Face), and UK FCA Consumer Duty Redress Analysis (22 Snowflake/dbt models, 103 tests).
+For tailored_skills, use these exact 4 prefixes: 'Languages & Core:', 'ML & Deep Learning:', 'LLMs & GenAI:', 'Backend & Data:'.
 """
 
 
 BANNED_HALLUCINATION_TERMS = (
     "$3m", "$6m", "3m-6m", "3m–6m", "wape", "4,500", "120k+", "1.2m+",
-    "stockout", "resnet-34", "google analytics", "confluence",
+    "stockout", "resnet-34", "google analytics", "confluence", "42 recurring", "42 issues",
+    "100 to 70",
 )
 
 UNVERIFIED_TOOLS_SCRUB = (
     "tableau", "looker", "qlik", "bigquery", "redshift", "alteryx",
     "sas", "spss", "salesforce", "sap", "workday", "kubernetes",
-    "terraform", "google analytics", "confluence",
+    "terraform", "google analytics", "confluence", "docker", "mlflow",
+    "airflow", "pyspark",
 )
 
 
@@ -439,6 +442,8 @@ def _verify_zero_hallucinations(result: AnalysisResult) -> AnalysisResult:
         cleaned_bullets.append(cb)
     result.tailored_bullets = cleaned_bullets
 
+    from src.six_second_skim import split_top_level_commas
+
     cleaned_skills: list[str] = []
     for line in result.tailored_skills:
         if ":" not in line:
@@ -446,13 +451,13 @@ def _verify_zero_hallucinations(result: AnalysisResult) -> AnalysisResult:
         prefix, body = line.split(":", 1)
         items = [
             it.strip()
-            for it in body.split(",")
+            for it in split_top_level_commas(body)
             if it.strip() and not any(_has_term(it.lower(), bad) for bad in UNVERIFIED_TOOLS_SCRUB)
         ]
         if items:
             cleaned_skills.append(f"{prefix.strip()}: {', '.join(items)}")
     if cleaned_skills:
-        result.tailored_skills = cleaned_skills[:3]
+        result.tailored_skills = cleaned_skills[:4]
 
     return result
 
@@ -1121,37 +1126,36 @@ def _deterministic_fallback(job: JobPosting, resume_text: str) -> AnalysisResult
     ) or "SQL, Python, Power BI"
 
     tailored_summary = (
-        f"Data Analyst (MSc, University of Exeter, Merit) with 1.5 years of commercial experience at Mu Sigma "
-        f"specialising in {pretty_skills}, Snowflake, and dbt. Reduced weekly Power BI reporting time from 20 to 11 hours, "
-        f"cut data validation errors by 30% (100 to 70 per 1,000 records), supported retention work that lowered churn "
-        f"from 8.0% to 6.8%, and reduced demand forecast error by 25%."
+        f"Data Analyst (MSc Generative AI, University of Exeter, Merit) with 18 months of commercial experience at Mu Sigma "
+        f"working in {pretty_skills}, Snowflake, and dbt. Cut weekly Power BI reporting prep from 20 hours to 11 hours, "
+        f"reduced data validation errors by 30%, and supported retention tests that lowered churn from 8.0% to 6.8%."
     )
 
     # Dynamically rank & frame bullets based on which JD themes actually matched
     jd_bullet_bank = [
         (
             ("data quality", "validation", "governance", "audit", "compliance", "remediation", "sql", "bank", "banking", "finance", "risk"),
-            f"[Mu Sigma | Targets: Data Quality & SQL Checks] Investigated recurring finance data errors across 8 feeds for a banking client and wrote automated SQL and Python checks that resolved 42 issues, cutting validation errors from 100 to 70 per 1,000 records and saving 6 hours/week.",
+            "[Mu Sigma | Targets: Data Quality & SQL Checks] Tracked down recurring pipeline errors across banking data feeds and wrote automated SQL and Python checks that reduced validation errors by 30%.",
         ),
         (
             ("power bi", "dax", "dashboard", "reporting", "bi", "tableau", "looker", "automation"),
-            f"[Mu Sigma | Targets: BI & Reporting Automation] Built and maintained Power BI dashboards (DAX, Power Query, drill-through views) for global retail teams, reducing weekly report prep from 20 hours to 11 hours.",
+            "[Mu Sigma | Targets: BI & Reporting Automation] Built and maintained Power BI dashboards (DAX, Power Query, drill-through views) for retail teams, cutting weekly report prep from 20 hours to 11 hours.",
         ),
         (
             ("kpi", "stakeholder", "star schema", "dimensional", "model", "reconciliation", "commercial", "finance"),
-            f"[Mu Sigma | Targets: KPI Design & Data Modelling] Worked with commercial stakeholders to define 18 core KPIs and combine 5 sales and operations feeds into a star-schema SQL model, saving 12 hours of manual reconciliation each month.",
+            "[Mu Sigma | Targets: KPI Design & Data Modelling] Worked with commercial stakeholders to agree core KPIs and combine sales and operations feeds into a clean star-schema SQL model for monthly reporting.",
         ),
         (
             ("churn", "retention", "customer", "segmentation", "product", "funnel", "cohort", "a/b"),
-            f"[Mu Sigma | Targets: Customer & Retention Analytics] Analysed customer cohorts and drop-off points in SQL and Python to identify 4 high-risk segments, working with business teams on retention tests that helped reduce churn from 8.0% to 6.8% over two quarters.",
+            "[Mu Sigma | Targets: Customer & Retention Analytics] Analysed customer cohorts and drop-off points in SQL and Python to spot high-risk segments and support retention tests that lowered churn from 8.0% to 6.8%.",
         ),
         (
             ("forecast", "forecasting", "demand", "time series", "time-series", "regression", "xgboost", "statistics"),
-            f"[Mu Sigma | Targets: Forecasting & Predictive Analytics] Built Python and SQL demand-forecasting models (XGBoost and lag features) for retail clients, reducing holdout forecast error by 25% compared to a 7-day moving average baseline.",
+            "[Mu Sigma | Targets: Forecasting & Predictive Analytics] Built Python and SQL demand-forecasting models (XGBoost and lag features) for retail clients, reducing holdout forecast error by 25% against a 7-day moving average.",
         ),
         (
             ("excel", "operational", "defect", "root cause", "process", "manufacturing", "operations"),
-            f"[Agrocel | Targets: Operational Reporting & Root-Cause Analysis] Used Excel PivotTables and Power Query to review 15 manufacturing defect cases, helping the operations team fix 30 issues and reduce repeat defects by 10%.",
+            "[Agrocel | Targets: Operational Reporting & Spreadsheet Analysis] Reviewed manufacturing defect records in Excel (PivotTables, Power Query) and built a shared defect tracker that standardised monthly reporting for site managers.",
         ),
     ]
     scored_bullets = sorted(

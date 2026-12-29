@@ -74,7 +74,50 @@ def main() -> None:
     assert "Priya (UK Hiring Bar-Raiser)" in email_html
     assert "Marcus (Hiring Manager — Bullet Impact)" in email_html
     print("GMAIL HTML 4-AGENT JURY SCORECARD VERIFIED!")
-    print("ALL EMPIRICAL 1,050-RESUME 6-SECOND PANEL TESTS PASSED!")
+
+    # 5. Regression checks: CV-BRIDGE blocked, hallucinated-number summary rejected, truthful ATS keywords woven
+    from src.linkedin_watcher import is_blocked_company
+    from src.resume_tailor import (
+        _is_clean_verified_summary,
+        compute_ats_keyword_rows,
+        weave_truthful_ats_keywords,
+    )
+
+    assert is_blocked_company("CV-BRIDGE LTD"), "CV-BRIDGE LTD must be blocked as lead-gen reposter"
+    assert not _is_clean_verified_summary(
+        "Data Analyst with 1.5 years at Mu Sigma resolving 42 recurring data feed discrepancies to reduce errors by 30%."
+    ), "Unverified number '42' in summary must be rejected!"
+
+    bridge_job = JobPosting(
+        job_id="4505865631",
+        title="Data Analyst (Remote)",
+        company="Sample UK Employer",
+        location="United Kingdom",
+        url="https://example.com/4505865631",
+        description=(
+            "Entry-level Data Analyst working with SQL, Excel, Power BI, Business Intelligence, Data Analysis, "
+            "Data Validation, Data Visualizations, Key Performance Indicators, KPIs, Dashboards, Reporting, "
+            "data quality, data discrepancies, data protection procedures, and Tableau."
+        ),
+    )
+    bridge_analysis = AnalysisResult(
+        match_score=88,
+        shortlist_probability="High",
+        ats_keywords=[
+            "Dashboards", "data quality", "excel", "KPIs", "power bi", "reporting", "sql",
+            "Business Intelligence", "Data Analysis", "Data Discrepancies", "data protection procedures",
+            "Data Validation", "Data Visualizations", "Key Performance Indicators", "tableau",
+        ],
+        missing_keywords=["data protection procedures", "tableau"],
+        tailored_summary="Data Analyst with 1.5 years at Mu Sigma resolving 42 recurring data feed discrepancies to reduce error rates by 30%.",
+    )
+    da_base = (Path(__file__).resolve().parent.parent / "resume.txt").read_text(encoding="utf-8")
+    cov_pct, matched_cnt, total_jd, rows = compute_ats_keyword_rows(bridge_job, bridge_analysis, da_base)
+    print(f"WOVEN ATS COVERAGE ON CV-BRIDGE JD: {cov_pct}% ({matched_cnt}/{total_jd})")
+    missing_names = {r["keyword"].lower() for r in rows if r["status"] == "MISSING"}
+    assert cov_pct >= 80, f"Expected >=80% ATS coverage after truthful weaving (was 44% before), got {cov_pct}% ({rows})"
+    assert "tableau" in missing_names, "Unverified tool Tableau must remain honestly marked MISSING!"
+    print("ALL EMPIRICAL 1,050-RESUME 6-SECOND PANEL + ATS GATE TESTS PASSED!")
 
 
 if __name__ == "__main__":
