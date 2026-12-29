@@ -620,8 +620,8 @@ def _render_ml_ai_resume_html(
 
     default_summary = (
         "MSc Generative AI graduate (University of Exeter, Merit) with 18 months of industry experience as a Decision Scientist "
-        "at Mu Sigma. I work primarily in Python, SQL, and PyTorch, and have shipped FastAPI LLM services and Linux automation "
-        "scripts on Oracle Cloud. Looking for a Junior AI or ML Engineer role in the UK."
+        "at Mu Sigma. Experienced in Python, SQL, and PyTorch, with live FastAPI LLM services and Linux background workers "
+        "running on Oracle Cloud."
     )
     prelim = _sanitize_nda_clients(_sanitize_company_mentions(analysis.tailored_summary or "", job.company), "")
     is_fallback = (analysis.provider_used or "").startswith("rule-based-fallback") or not analysis.provider_used
@@ -747,8 +747,8 @@ def _render_ml_ai_resume_html(
     <ul><li>&#8226;&#160;Running a live FastAPI + LLM web app with JSON schema checks, fallback across model providers, pytest tests, and Stripe/Razorpay webhooks.</li></ul>
   </div>
   <div class="proj-block">
-    <div class="proj-head"><b>UK Job-Search &amp; CV-Matching App</b> | Python &#8226; LangGraph &#8226; LangChain &#8226; SQLite &#8226; Oracle Cloud | <a href="https://github.com/PrakharCodee/UK-Job-Hunter-Agent">GitHub</a></div>
-    <ul><li>&#8226;&#160;24/7 Python service on Oracle Cloud Linux (SQLite, LangGraph, LangChain) that watches UK job alerts, checks role fit, and sends prep notes to Telegram.</li></ul>
+    <div class="proj-head"><b>LangGraph Multi-Agent Triage &amp; Alert Service</b> | Python &#8226; LangGraph &#8226; LangChain &#8226; SQLite &#8226; Oracle Cloud | <a href="https://github.com/PrakharCodee/UK-Job-Hunter-Agent">GitHub</a></div>
+    <ul><li>&#8226;&#160;24/7 Python worker pool on Oracle Cloud Linux (SQLite WAL, LangGraph, LangChain) that ingests live web feeds, runs structured LLM scoring with retry queues, and sends alerts to Telegram.</li></ul>
   </div>
   <div class="proj-block">
     <div class="proj-head"><b>ResearchGPT: Custom Transformer &amp; Hybrid RAG</b> | PyTorch &#8226; FAISS &#8226; BM25 &#8226; QLoRA | <a href="https://github.com/PrakharCodee/Research-gpt">GitHub</a></div>
